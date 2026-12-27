@@ -39,10 +39,11 @@ const STARTERS = [
 const KEYS = { accounts: 'hs2_accounts', cases: 'hs2_cases', tickets: 'hs2_tickets', audit: 'hs2_audit' };
 
 async function store(query, options = {}) {
-  const key = env('SUPABASE_SERVICE_ROLE_KEY');
+  // مفاتيح المشاريع الجديدة (sb_secret) وإلا المفتاح القديم
+  const key = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}').default || env('SUPABASE_SERVICE_ROLE_KEY');
   const res = await fetch(`${env('SUPABASE_URL')}/rest/v1/portal_store${query}`, {
     ...options,
-    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', ...options.headers }
+    headers: { apikey: key, ...(key.startsWith('sb_') ? {} : { Authorization: `Bearer ${key}` }), 'Content-Type': 'application/json', ...options.headers }
   });
   if (!res.ok) throw new Error(`errServer|Database ${res.status}`);
   return options.method ? null : res.json();
