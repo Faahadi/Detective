@@ -11,7 +11,7 @@ const discordUrl = (redirect, state) => 'https://discord.com/oauth2/authorize?' 
 
 async function rpc(fn, args = {}) {
   if (fn === 'db_discord') args = { ...args, tok: localStorage.getItem('db_token') || '' };
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/api`, {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/swift-handler`, {
     method: 'POST',
     headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({ fn, args })
