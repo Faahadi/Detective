@@ -44,9 +44,9 @@ const setToken = v => {
 function request(method, url, body) {
   if (url === '/auth/logout') return rpc('db_logout', { tok: token }).then(() => setToken(''));
   const [, , group, id = '', sub] = url.split('/');
-  const kind = { reports: 'report', cases: 'case', tickets: 'ticket', accounts: 'account', trash: 'trash' }[group];
+  const kind = { reports: 'report', cases: 'case', tickets: 'ticket', accounts: 'account', trash: 'trash', ranks: 'rank' }[group];
   const op = sub || (method === 'DELETE' ? 'delete' : method === 'PUT' ? 'edit'
-    : group === 'accounts' ? 'save' : group === 'trash' ? 'restore' : 'create');
+    : group === 'accounts' || group === 'ranks' ? 'save' : group === 'trash' ? 'restore' : 'create');
   return rpc('db_action', { tok: token, act: `${kind}.${op}`, target: decodeURIComponent(id), body: body || {} });
 }
 

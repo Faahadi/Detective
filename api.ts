@@ -1,10 +1,6 @@
 // دالة api: كل الدخول والصلاحيات والبوت. الأسرار في Secrets فقط
 const env = (k) => Deno.env.get(k) || '';
 const OWNER = { u: 'EHS', name: 'EHS' };
-const ROLES = {
-  6: '1511434020871864572', 5: '1527401094123356370', 4: '1517786516733165568',
-  3: '1518588267967283230', 2: '1518588351978934443'
-};
 const ALLOW = String(1024 + 2048 + 32768 + 65536); // مشاهدة + إرسال + مرفقات + السجل
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -16,16 +12,20 @@ const reply = (status, data) =>
 
 // الدخول بالديسكورد (ما يحتاج Client Secret)
 const DISCORD = { clientId: '1474106609516150857', guildId: '1504933039719973075' };
-// الرتب من الأعلى للأدنى (roleId = رتبة الديسكورد للربط لاحقاً)
-const RANKS = [
-  { level: 6, title: 'Chief of Police', tier: 'tier-chief', roleId: '1511434020871864572' },
-  { level: 5, title: 'Deputy Chief of Police', tier: 'tier-chief', roleId: '1527401094123356370' },
-  { level: 4, title: 'Head Of Command', tier: 'tier-director', roleId: '1517786516733165568' },
-  { level: 3, title: 'Detective Commander', tier: 'tier-director', roleId: '1518588267967283230' },
-  { level: 2, title: 'Detective Supervisor', tier: 'tier-supervisor', roleId: '1518588351978934443' },
-  { level: 1, title: 'Detective', tier: 'tier-detective', roleId: '1518588361529360494' }
-];
 const PERMS = ['viewAll', 'assignCases', 'editAll', 'publish', 'logs', 'deleteAll'];
+const RANK_PERMS = [...PERMS, 'tickets', 'allTickets']; // tickets: يستلم تذاكر رتبته ومن تحتها
+
+// الرتب الافتراضية، وبعدها تتعدل من صفحة الإدارة. full = صلاحية كاملة (Chief)
+const DEFAULT_RANKS = [
+  { level: 6, title: 'Chief of Police', tier: 'tier-chief', roleId: '1511434020871864572', perms: RANK_PERMS, full: true },
+  { level: 5, title: 'Deputy Chief of Police', tier: 'tier-chief', roleId: '1527401094123356370', perms: RANK_PERMS },
+  { level: 4, title: 'Head Of Command', tier: 'tier-director', roleId: '1517786516733165568', perms: RANK_PERMS },
+  { level: 3, title: 'Detective Commander', tier: 'tier-director', roleId: '1518588267967283230', perms: [...PERMS.slice(0, 5), 'tickets'] },
+  { level: 2, title: 'Detective Supervisor', tier: 'tier-supervisor', roleId: '1518588351978934443', perms: [...PERMS.slice(0, 2), 'tickets'] },
+  { level: 1, title: 'Detective', tier: 'tier-detective', roleId: '1518588361529360494', perms: [] }
+];
+let RANKS = DEFAULT_RANKS;
+const rankOf = l => RANKS.find(r => r.level === l);
 
 // الحسابات الأساسية (تتعدل بعدين من صفحة الإدارة)
 const STARTERS = [
@@ -36,7 +36,7 @@ const STARTERS = [
 ].map(a => ({ ...a, active: true }));
 
 // ---------- التخزين ----------
-const KEYS = { accounts: 'hs2_accounts', cases: 'hs2_cases', tickets: 'hs2_tickets', audit: 'hs2_audit' };
+const KEYS = { ranks: 'hs2_ranks', accounts: 'hs2_accounts', cases: 'hs2_cases', tickets: 'hs2_tickets', audit: 'hs2_audit' };
 
 async function store(query, options = {}) {
   // مفاتيح المشاريع الجديدة (sb_secret) وإلا المفتاح القديم
@@ -71,6 +71,9 @@ async function readAll() {
   // أول تشغيل: موقع فاضي ومعه الحسابات الأساسية فقط
   db.accounts ??= STARTERS.map(a => ({ ...a }));
   for (const name of ['cases', 'tickets', 'audit']) db[name] ??= [];
+  db.ranks = RANKS = (db.ranks || DEFAULT_RANKS.map(r => ({ ...r }))).sort((a, b) => b.level - a.level);
+  // الحساب اللي ما تعدلت صلاحياته يدوياً ياخذ صلاحيات رتبته الحالية
+  for (const a of db.accounts) if (!a.custom) a.perms = PERMS.filter(p => rankOf(a.level)?.perms.includes(p));
   return db;
 }
 
@@ -141,7 +144,6 @@ async function passwordLogin(db, user, password, ip) {
   return a;
 }
 
-const preset = l => (l >= 4 ? [...PERMS] : l === 3 ? PERMS.slice(0, 5) : l === 2 ? PERMS.slice(0, 2) : []);
 const randomKey = () => [...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join('');
 
 // الدخول بالديسكورد: الرتبة من السيرفر هي الأساس
@@ -179,16 +181,18 @@ async function discordSignIn(db, accessToken) {
   }
   need(acc.active, 'errNoRole');
   acc.level = rank.level;
-  if (!acc.custom) acc.perms = preset(rank.level);
+  if (!acc.custom) acc.perms = PERMS.filter(p => rank.perms.includes(p));
   acc.avatar = user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128` : '';
   return { acc, changed: before !== JSON.stringify(acc) };
 }
 
 // ---------- الصلاحيات ----------
-const has = (a, p) => !!a.owner || (a.perms || []).includes(p);
-const level = a => (a.owner ? 6 : a.level);
+const isFull = a => !!a.owner || !!rankOf(a.level)?.full;
+const has = (a, p) => isFull(a) || (a.perms || []).includes(p);
+const level = a => (a.owner ? 100 : a.level);
+const rankHas = (a, p) => isFull(a) || !!rankOf(a.level)?.perms.includes(p);
 const mine = (a, x) => x.owner === a.u;
-const staffOn = (a, t) => level(a) >= 4 || (level(a) >= 2 && level(a) >= t.toLevel);
+const staffOn = (a, t) => rankHas(a, 'allTickets') || (rankHas(a, 'tickets') && level(a) >= t.toLevel);
 const rules = {
   seeReport: (a, r) => mine(a, r) || has(a, 'viewAll') || r.featured === true,
   editReport: (a, r) => mine(a, r) || has(a, 'editAll'),
@@ -203,7 +207,7 @@ const rules = {
 function view(db, a) {
   const live = list => list.filter(x => !x.deletedAt);
   const perms = Object.fromEntries(PERMS.map(p => [p, has(a, p)]));
-  perms.manage = !!a.owner;
+  perms.manage = isFull(a);
   const trash = ['reports', 'cases'].flatMap(k => db[k].filter(x => x.deletedAt)
     .map(x => ({ id: x.id, title: x.type || x.title, time: x.deletedAt })));
   return {
@@ -219,8 +223,8 @@ function view(db, a) {
     tickets: db.tickets.filter(t => rules.seeTicket(a, t)).map(t => ({ ...t,
       canManage: staffOn(a, t), canClose: staffOn(a, t) || mine(a, t), logs: has(a, 'logs') ? t.logs : [] })),
     audit: has(a, 'logs') ? db.audit.slice(-200).reverse() : [],
-    accounts: a.owner ? [ownerAccount(), ...db.accounts].map(({ h, sess, ...x }) => x) : [],
-    trash: a.owner ? trash : []
+    accounts: isFull(a) ? [ownerAccount(), ...db.accounts].map(({ h, sess, ...x }) => x) : [],
+    trash: isFull(a) ? trash : []
   };
 }
 
@@ -290,13 +294,13 @@ async function apply(db, a, act, target, body) {
     const toLevel = Number(body.toLevel);
     const subject = clip(body.subject, 150);
     const text = clip(body.body, 5000);
-    need(toLevel >= 2 && toLevel <= 6 && subject && text, 'missing');
+    need(rankOf(toLevel)?.perms.includes('tickets') && subject && text, 'missing');
     const last = Math.max(100, ...db.tickets.map(t => Number(String(t.code).replace(/\D/g, '')) || 0));
     const time = nowIso();
     const t = {
       id: newId(), code: `TK-${last + 1}`, owner: a.u, ownerName: a.name, toLevel, recipient: rankTitle(toLevel), subject,
       priority: ['high', 'urgent'].includes(body.priority) ? body.priority : 'normal', status: 'open', createdAt: time,
-      messages: [{ sender: a.name, isAdmin: level(a) >= 2, time, text }],
+      messages: [{ sender: a.name, isAdmin: rankHas(a, 'tickets'), time, text }],
       logs: [{ time, actor: a.name, action: 'logOpened', note: rankTitle(toLevel) }]
     };
     db.tickets.push(t);
@@ -311,7 +315,7 @@ async function apply(db, a, act, target, body) {
     if (op === 'reply') {
       const text = clip(body.text, 5000);
       need(text && t.status !== 'closed', 'missing');
-      t.messages.push({ sender: a.name, isAdmin: level(a) >= 2, time, text });
+      t.messages.push({ sender: a.name, isAdmin: rankHas(a, 'tickets'), time, text });
       t.logs.push({ time, actor: a.name, action: 'logReply', note: text.slice(0, 70) });
     } else {
       const names = { closed: 'logClosed', open: 'logReopened', review: 'logReview' };
@@ -324,8 +328,40 @@ async function apply(db, a, act, target, body) {
     return { changed: ['tickets'] };
   }
 
-  // ===== صاحب الموقع فقط =====
-  need(a.owner);
+  // ===== صاحب الموقع و Chief of Police =====
+  need(isFull(a));
+
+  if (act === 'rank.save') {
+    const title = clip(body.title, 60);
+    const roleId = clip(body.roleId, 25);
+    need(title && (!roleId || /^\d{15,22}$/.test(roleId)), 'badRank');
+    need(!RANKS.some(r => String(r.level) !== target && (r.title === title || (roleId && r.roleId === roleId))), 'rankExists');
+    const perms = RANK_PERMS.filter(p => (body.perms || []).includes(p));
+    if (target) {
+      const r = rankOf(Number(target));
+      need(r, 'missing');
+      // رتبة Chief: يتغير اسمها فقط، عشان ما تنقفل الصلاحيات بالغلط
+      Object.assign(r, r.full ? { title } : { title, roleId, perms });
+    } else {
+      // الرتبة الجديدة تنحط تحت الرتبة المختارة مباشرة
+      const i = db.ranks.findIndex(r => String(r.level) === String(body.below));
+      need(i >= 0, 'missing');
+      const upper = db.ranks[i], lower = db.ranks[i + 1];
+      db.ranks.push({ level: (upper.level + (lower?.level || 0)) / 2, title, roleId, perms, tier: (lower || upper).tier });
+      db.ranks.sort((x, y) => y.level - x.level);
+    }
+    log(act, title);
+    return { changed: ['ranks'] };
+  }
+
+  if (act === 'rank.delete') {
+    const r = rankOf(Number(target));
+    need(r && !r.full, 'forbidden');
+    need(!db.accounts.some(x => x.level === r.level), 'rankUsed');
+    db.ranks = RANKS = db.ranks.filter(x => x !== r);
+    log(act, r.title);
+    return { changed: ['ranks'] };
+  }
 
   if (act === 'account.save') {
     const u = clip(body.u, 30);
@@ -343,10 +379,11 @@ async function apply(db, a, act, target, body) {
     }
     need(acc, 'missing');
     Object.assign(acc, {
-      name, level: Math.min(6, Math.max(0, Number(body.level) || 0)),
+      name, level: rankOf(Number(body.level))?.level || 0,
       perms: PERMS.filter(p => (body.perms || []).includes(p)),
-      active: !!body.active, discordId: clip(body.discordId, 25), custom: true
+      active: !!body.active, discordId: clip(body.discordId, 25)
     });
+    acc.custom = String(acc.perms) !== String(PERMS.filter(p => rankOf(acc.level)?.perms.includes(p)));
     if (password) acc.h = await hashPassword(password);
     log(act, acc.u);
     return { changed: ['accounts'] };
@@ -421,9 +458,9 @@ async function openTicket(t, accounts) {
     { id: DISCORD.guildId, type: 0, deny: '1024' }, // مخفي عن الجميع
     { id: bot.id, type: 1, allow: ALLOW }
   ];
-  const minLevel = Math.min(Number(t.toLevel), 4);
-  for (const [level, id] of Object.entries(ROLES))
-    if (Number(level) >= minLevel) overwrites.push({ id, type: 0, allow: ALLOW });
+  for (const r of RANKS)
+    if (r.roleId && (r.perms.includes('allTickets') || (r.perms.includes('tickets') && r.level >= t.toLevel)))
+      overwrites.push({ id: r.roleId, type: 0, allow: ALLOW });
 
   const owner = accounts.find((a) => a.u === t.owner);
   if (owner?.discordId) {
@@ -437,21 +474,44 @@ async function openTicket(t, accounts) {
     parent_id: env('TICKET_CATEGORY_ID') || undefined,
     permission_overwrites: overwrites
   });
-  const role = ROLES[t.toLevel];
-  const head = `<@&${role}>\n**${t.code} | ${t.subject}**\nمن: ${t.ownerName} • الأولوية: ${t.priority}\n\n`;
+  const role = rankOf(t.toLevel)?.roleId;
+  const head = `${role ? `<@&${role}>` : ''}\n**${t.code} | ${t.subject}**\nمن: ${t.ownerName} • الأولوية: ${t.priority}\n\n`;
   await discord(`/channels/${channel.id}/messages`, {
     content: (head + (t.messages?.[0]?.text || '')).slice(0, 2000),
-    allowed_mentions: { roles: [role] }
+    allowed_mentions: { roles: role ? [role] : [] }
   });
 }
 
-async function postReport(r) {
-  const channel = env('REPORTS_CHANNEL_ID');
-  if (!channel) return; // اختياري
-  await discord(`/channels/${channel}/messages`, {
-    content: `📄 تقرير جديد **${r.no}**\nالنوع: ${r.type}\nالمحقق: ${r.investigator}`.slice(0, 2000),
-    allowed_mentions: { parse: [] }
+// روم التقارير: يفتحه البوت أول مرة، ويشوفه اللي عنده "عرض كل التقارير"
+async function reportsChannel() {
+  const fixed = env('REPORTS_CHANNEL_ID') || (await readKey('hs2_reports_channel'))?.[0];
+  if (fixed) return fixed;
+  const bot = await discord('/users/@me');
+  const channel = await discord(`/guilds/${DISCORD.guildId}/channels`, {
+    name: 'التقارير', type: 0,
+    permission_overwrites: [
+      { id: DISCORD.guildId, type: 0, deny: '1024' },
+      { id: bot.id, type: 1, allow: ALLOW },
+      ...RANKS.filter(r => r.roleId && r.perms.includes('viewAll'))
+        .map(r => ({ id: r.roleId, type: 0, allow: String(1024 + 65536) }))
+    ]
   });
+  await put('hs2_reports_channel', [channel.id]);
+  return channel.id;
+}
+
+async function postReport(r) {
+  const content = `📄 **تقرير جديد ${r.no}**\nالنوع: ${r.type}\nالمحقق: ${r.investigator} (${r.rank})\n` +
+    (r.people ? `الأشخاص: ${r.people}\n` : '') +
+    `\n**التفاصيل**\n${r.details.slice(0, 900)}\n\n**النتيجة**\n${r.result.slice(0, 500)}`;
+  const send = async () => discord(`/channels/${await reportsChannel()}/messages`,
+    { content: content.slice(0, 2000), allowed_mentions: { parse: [] } });
+  try { await send(); } catch (e) {
+    // الروم انحذف: نفتح واحد جديد
+    if (env('REPORTS_CHANNEL_ID') || !e.message.startsWith('Discord 404')) throw e;
+    await drop('?key=eq.hs2_reports_channel');
+    await send();
+  }
 }
 
 Deno.serve(async (req) => {
@@ -462,7 +522,7 @@ Deno.serve(async (req) => {
     return reply(200, await handle(fn, args, ip));
   } catch (e) {
     // ما نرجع تفاصيل داخلية للمتصفح
-    const known = /^(errServer|errDiscordExpired|errNotMember|errNoRole|errLocked|loginErr|login|forbidden|missing|badUser|ownerInFile|userExists|shortPw)(\||$)/;
+    const known = /^(errServer|errDiscordExpired|errNotMember|errNoRole|errLocked|loginErr|login|forbidden|missing|badUser|ownerInFile|userExists|shortPw|badRank|rankExists|rankUsed)(\||$)/;
     return reply(400, { error: known.test(e.message) ? e.message : 'errServer' });
   }
 });

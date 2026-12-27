@@ -49,15 +49,17 @@ const stat = (icon, label, value) => `
   </div>`;
 
 const PERM_LIST = ['viewAll', 'assignCases', 'editAll', 'publish', 'logs', 'deleteAll'];
-// صلاحيات مقترحة لكل رتبة، وتقدر تغيرها لأي حساب
-const PRESETS = { 0: [], 1: [], 2: PERM_LIST.slice(0, 2), 3: PERM_LIST.slice(0, 5), 4: PERM_LIST, 5: PERM_LIST, 6: PERM_LIST };
 const rankName = l => DB.ranks.find(r => r.level === l)?.title || t('noRank');
+const RANK_PERMS = [...PERM_LIST, 'tickets', 'allTickets'];
+const rankPerms = l => DB.ranks.find(r => r.level === l)?.perms.filter(p => PERM_LIST.includes(p)) || [];
+const lowest = () => DB.ranks[DB.ranks.length - 1]?.level || 0;
+let editingRank = null;
 let editingAccount = '';
 
 function accountsPanel() {
   const acc = DB.accounts.find(a => a.u === editingAccount);
-  const level = acc ? acc.level : 1;
-  const perms = acc ? acc.perms : PRESETS[1];
+  const level = acc ? acc.level : lowest();
+  const perms = acc ? acc.perms : rankPerms(level);
   const list = DB.accounts.map(a => row(
     `${esc(a.name)} <span dir="ltr">@${esc(a.u)}</span>`,
     `${a.owner ? t('ownerTag') : ''} <span dir="ltr">${esc(rankName(a.level))}</span> ${a.active ? '' : '• ' + t('disabled')}`,
@@ -81,7 +83,7 @@ function accountsPanel() {
             <input type="text" name="password" dir="ltr" minlength="8" autocomplete="off" /></div>
           <div class="form-group"><label>${t('hierarchyRank')}</label>
             <select name="level" id="accLevel" dir="ltr">
-              ${[1, 2, 3, 4, 5, 6, 0].map(l => `<option value="${l}" ${l === level ? 'selected' : ''}>${esc(rankName(l))}</option>`).join('')}
+              ${[...DB.ranks.map(r => r.level).reverse(), 0].map(l => `<option value="${l}" ${l === level ? 'selected' : ''}>${esc(rankName(l))}</option>`).join('')}
             </select></div>
         </div>
         <div class="form-group"><label>${t('permsTitle')}</label>
@@ -101,6 +103,64 @@ function accountsPanel() {
       <div class="tk-log-list">${list}</div>
     </div>
   </div>`;
+}
+
+function ranksPanel() {
+  const rk = DB.ranks.find(r => r.level === editingRank);
+  const list = DB.ranks.map(r => row(
+    `<span dir="ltr">${esc(r.title)}</span>`,
+    r.full ? t('rankFull') : r.perms.map(p => t('perm_' + p)).join(' • ') || '—',
+    `<button type="button" class="btn btn-outline btn-xs" data-editrank="${r.level}">${t('edit')}</button>
+     ${r.full ? '' : `<button type="button" class="btn btn-danger btn-xs" data-delrank="${r.level}">${t('del')}</button>`}`
+  )).join('');
+  return `
+  <div class="workspace-grid" style="margin-bottom:20px;">
+    <div class="panel-card">
+      <div class="panel-header"><h3><i class="fa-solid fa-sitemap"></i> ${rk ? t('rankEdit') : t('rankAdd')}</h3></div>
+      <form id="kf" class="styled-form" autocomplete="off">
+        <div class="form-group"><label>${t('rankTitleLabel')}</label>
+          <input type="text" name="title" dir="ltr" required value="${esc(rk?.title || '')}" /></div>
+        ${rk ? '' : `<div class="form-group"><label>${t('rankBelow')}</label>
+          <select name="below" dir="ltr">${DB.ranks.map(r => `<option value="${r.level}" ${r.level === lowest() ? 'selected' : ''}>${esc(r.title)}</option>`).join('')}</select></div>`}
+        ${rk?.full ? `<p class="tk-log-meta">${t('rankFull')}</p>` : `
+        <div class="form-group"><label>${t('rankRole')}</label>
+          <input type="text" name="roleId" dir="ltr" inputmode="numeric" value="${esc(rk?.roleId || '')}" /></div>
+        <div class="form-group"><label>${t('permsTitle')}</label>
+          ${RANK_PERMS.map(p => `<label class="perm"><input type="checkbox" name="perms" value="${p}" ${rk?.perms.includes(p) ? 'checked' : ''}> ${t('perm_' + p)}</label>`).join('')}
+        </div>`}
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">${t('save')}</button>
+          ${rk ? `<button type="button" class="btn btn-outline" id="cancelRank">${t('cancel')}</button>` : ''}
+        </div>
+      </form>
+    </div>
+    <div class="panel-card">
+      <div class="panel-header"><h3><i class="fa-solid fa-ranking-star"></i> ${t('ranksTitle')}</h3><span class="panel-tag">${DB.ranks.length}</span></div>
+      <div class="tk-log-list">${list}</div>
+    </div>
+  </div>`;
+}
+
+function bindRanks() {
+  const form = $('#kf');
+  if (form) form.onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const url = '/api/ranks' + (editingRank === null ? '' : '/' + editingRank);
+    if (await act('POST', url, { ...Object.fromEntries(f), perms: f.getAll('perms') })) { editingRank = null; route(); }
+  };
+  if ($('#cancelRank')) $('#cancelRank').onclick = () => { editingRank = null; route(); };
+  document.querySelectorAll('[data-editrank]').forEach(b => {
+    b.onclick = () => { editingRank = Number(b.dataset.editrank); route(); };
+  });
+  document.querySelectorAll('[data-delrank]').forEach(b => {
+    b.onclick = async () => {
+      if (confirm(t('confirmDelRank')) && await act('DELETE', '/api/ranks/' + b.dataset.delrank, null, 'toastDeleted')) {
+        editingRank = null;
+        route();
+      }
+    };
+  });
 }
 
 function admin() {
@@ -127,7 +187,7 @@ function admin() {
     ${stat('fa-ticket', t('navTickets'), DB.tickets.length)}
     ${stat('fa-users', t('statAccount'), DB.members.length)}
   </div>
-  ${can('manage') ? accountsPanel() : ''}
+  ${can('manage') ? ranksPanel() + accountsPanel() : ''}
   <div class="panel-card">
     <div class="panel-header"><h3><i class="fa-solid fa-clock-rotate-left"></i> ${t('auditTitle')}</h3></div>
     <div class="tk-log-list tk-thread">${logs || emptyBox('fa-clock-rotate-left', 'noTicketLogs')}</div>
@@ -140,10 +200,11 @@ function admin() {
 }
 
 function bindAdmin() {
+  bindRanks();
   const form = $('#uf');
   if (form) {
     $('#accLevel').onchange = e => form.querySelectorAll('[name=perms]').forEach(c => {
-      c.checked = PRESETS[e.target.value].includes(c.value);
+      c.checked = rankPerms(Number(e.target.value)).includes(c.value);
     });
     form.onsubmit = async e => {
       e.preventDefault();
@@ -177,3 +238,12 @@ function bindAdmin() {
     a.click();
   };
 }
+
+Object.assign(I18N.ar, { ranksTitle: 'الرتب', rankAdd: 'إضافة رتبة', rankEdit: 'تعديل رتبة', rankTitleLabel: 'اسم الرتبة',
+  rankBelow: 'مكانها: تحت رتبة', rankRole: 'آيدي رتبة الديسكورد', rankFull: 'صلاحية كاملة', confirmDelRank: 'تحذف الرتبة؟',
+  perm_tickets: 'استلام تذاكر رتبته ومن تحتها', perm_allTickets: 'كل التذاكر', badRank: 'تأكد من اسم الرتبة وآيدي الديسكورد',
+  rankExists: 'الاسم أو آيدي الديسكورد مستخدم لرتبة ثانية', rankUsed: 'فيه حسابات على هذي الرتبة، انقلها أول' });
+Object.assign(I18N.en, { ranksTitle: 'Ranks', rankAdd: 'Add rank', rankEdit: 'Edit rank', rankTitleLabel: 'Rank name',
+  rankBelow: 'Place below', rankRole: 'Discord role ID', rankFull: 'Full access', confirmDelRank: 'Delete this rank?',
+  perm_tickets: 'Handle tickets for own rank and below', perm_allTickets: 'All tickets', badRank: 'Check the rank name and role ID',
+  rankExists: 'Name or role ID already used', rankUsed: 'Accounts still hold this rank, move them first' });

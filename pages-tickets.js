@@ -19,7 +19,7 @@ function ticketsPage() {
   const adminMode = can('logs');
   if (!adminMode && activeTicketsTab === 'logs') activeTicketsTab = 'list';
 
-  const recipients = DB.ranks.filter(r => r.level >= 2).reverse();
+  const recipients = DB.ranks.filter(r => r.perms.includes('tickets')).reverse();
   const allTickets = load('db_tickets');
   // السيرفر يرسل فقط التذاكر المسموح لك تشوفها
   const visibleTickets = allTickets;
