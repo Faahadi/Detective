@@ -59,7 +59,7 @@ async function refresh(force) {
     DB = await rpc('db_bootstrap', { tok: token });
     return true;
   } catch (e) {
-    if (e.message !== 'login') { toast(t(e.message)); return false; }
+    if (e.message !== 'login') { toast(errText(e.message)); return false; }
     const had = !!DB.me;
     setToken('');
     DB = EMPTY();
@@ -76,7 +76,7 @@ async function act(method, url, body, msg = 'toastSaved') {
     if (msg) toast(t(msg));
     return out;
   } catch (e) {
-    toast(t({ forbidden: 'errForbidden', login: 'errSession', missing: 'errMissing' }[e.message] || e.message));
+    toast(errText({ forbidden: 'errForbidden', login: 'errSession', missing: 'errMissing' }[e.message] || e.message));
     if (e.message === 'login' || e.message === 'forbidden') { await refresh(true); route(); }
     return null;
   }
@@ -129,6 +129,11 @@ const redirectUri = () => location.origin + location.pathname.replace(/index\.ht
 const save = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
 const saved = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 let loginError = '';
+// رسالة الخطأ ومعها التفاصيل (للتشخيص)
+function errText(code) {
+  const [key, detail] = String(code).split('|');
+  return t(key) + (detail ? ` [${detail}]` : '');
+}
 
 function startDiscord() {
   const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -140,7 +145,7 @@ function startDiscord() {
 async function finishDiscord() {
   const q = new URLSearchParams(location.hash.slice(1) || location.search);
   const access = q.get('access_token');
-  if (!access && !q.get('error')) return;
+  if (!access && !q.get('error')) return recheckRole();
   const valid = q.get('state') && q.get('state') === sessionStorage.getItem('db_state');
   sessionStorage.removeItem('db_state');
   history.replaceState(null, '', location.pathname + '#home');
@@ -158,7 +163,7 @@ async function recheckRole() {
   try {
     setToken((await rpc('db_discord', { access })).token);
   } catch (e) {
-    if (e.message === 'errServer') return;
+    if (e.message.startsWith('errServer')) return;
     loginError = e.message;
     setToken('');
     save(DISCORD_KEY, '');
@@ -176,7 +181,7 @@ function login() {
       <p class="login-sub">${t('loginSub')}</p>
       <button type="button" class="btn btn-discord btn-full" id="discordBtn">
         <i class="fa-brands fa-discord" aria-hidden="true"></i><span>${t('discordLogin')}</span></button>
-      ${loginError ? `<div class="login-error show" style="margin-top:12px">${t(loginError)}</div>` : ''}
+      ${loginError ? `<div class="login-error show" style="margin-top:12px">${esc(errText(loginError))}</div>` : ''}
       <div class="login-or">${t('orPassword')}</div>
       <form id="lf" class="styled-form">
         <div class="form-group"><label>${t('username')}</label>
@@ -203,7 +208,7 @@ function bindLogin() {
       location.hash = '#home';
       route();
     } catch (err) {
-      $('#err').textContent = t(err.message);
+      $('#err').textContent = errText(err.message);
       $('#err').classList.add('show');
       btn.disabled = false;
     }
