@@ -50,7 +50,7 @@ function route(keepScroll) {
 }
 
 addEventListener('hashchange', () => route());
-finishDiscord().then(recheckRole).then(() => refresh(true)).then(() => route());
+finishDiscord().then(() => refresh(true)).then(() => route());
 setInterval(recheckRole, 5 * 60 * 1000);
 
 // تحديث بالخلفية بدون مقاطعة الكتابة أو مسح نموذج مفتوح
