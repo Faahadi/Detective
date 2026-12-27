@@ -55,8 +55,8 @@ function home() {
     <div class="welcome-top">
       <div class="hero-tile">
         <div class="hero-bg" aria-hidden="true">
-          <img class="hero-img hero-img-night" src="assets/detective-night.jpg?v=5" alt="" />
-          <img class="hero-img hero-img-day" src="assets/detective-day.jpg?v=5" alt="" />
+          <img class="hero-img hero-img-night" src="detective-night.jpg?v=6" alt="" />
+          <img class="hero-img hero-img-day" src="detective-day.jpg?v=6" alt="" />
         </div>
         <div class="hero-shade" aria-hidden="true"></div>
         <span class="dispatch">
