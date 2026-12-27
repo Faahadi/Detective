@@ -147,8 +147,59 @@ function bindReport() {
       ? await act('PUT', `/api/reports/${editing.id}`, body)
       : await act('POST', '/api/reports', body);
     btn.disabled = false;
-    if (out) { if (!editing) clearDraft(); location.hash = '#view/' + out.id; }
+    if (out) {
+      if (!editing) { clearDraft(); await sendReportPdf(out.id); }
+      location.hash = '#view/' + out.id;
+    }
   };
+}
+
+// ---------- إرسال التقرير PDF لروم الديسكورد ----------
+const loadScript = src => new Promise((res, rej) => {
+  if (document.querySelector(`script[src="${src}"]`)) return res();
+  const s = document.createElement('script');
+  s.src = src;
+  s.onload = res;
+  s.onerror = () => { s.remove(); rej(new Error('script')); };
+  document.head.appendChild(s);
+});
+
+// نصور التقرير مثل ما يظهر في الموقع (عشان العربي يطلع صح) ونقسمه صفحات A4
+async function reportPdf(r) {
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;';
+  box.innerHTML = docHtml(r);
+  box.querySelectorAll('*').forEach(el => { el.style.letterSpacing = 'normal'; });
+  document.body.appendChild(box);
+  try {
+    await document.fonts.ready;
+    await Promise.all([...box.querySelectorAll('img')].map(im => im.decode().catch(() => {})));
+    const canvas = await html2canvas(box.firstElementChild, { scale: 1.5, backgroundColor: '#ffffff' });
+    const pdf = new jspdf.jsPDF({ unit: 'pt', format: 'a4' });
+    const width = pdf.internal.pageSize.getWidth();
+    const pageHeight = Math.floor(canvas.width * pdf.internal.pageSize.getHeight() / width);
+    for (let y = 0; y < canvas.height - 60; y += pageHeight) {
+      const page = document.createElement('canvas');
+      page.width = canvas.width;
+      page.height = Math.min(pageHeight, canvas.height - y);
+      page.getContext('2d').drawImage(canvas, 0, -y);
+      if (y) pdf.addPage();
+      pdf.addImage(page.toDataURL('image/jpeg', 0.82), 'JPEG', 0, 0, width, page.height * width / page.width);
+    }
+    return pdf.output('datauristring').split(',')[1];
+  } finally {
+    box.remove();
+  }
+}
+
+async function sendReportPdf(id) {
+  const r = load('reports').find(x => x.id === id);
+  if (!r) return;
+  let pdf = '';
+  try { pdf = await reportPdf(r); } catch (e) { console.error('PDF', e); toast('تعذر عمل الـ PDF، بينرسل التقرير نص'); }
+  await act('POST', `/api/reports/${id}/send`, { pdf }, null);
 }
 
 // ---------- عرض التقرير وتصدير PDF ----------
