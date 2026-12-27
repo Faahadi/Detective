@@ -1,7 +1,7 @@
 // الاتصال بالسيرفر فقط. البيانات والصلاحيات كلها في دالة api — By Fahad
 const { rpc, discordUrl } = (() => {
-const SUPABASE_URL = 'https://yqnwfcctfrtqvmwjpaqs.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_gcnzFLJSzQRrH5QbOoeRSw_1xzaDd9F';
+const SUPABASE_URL = 'https://zjxurhnmisaqtfbkurgq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_0JF1TXmKspjPmOhEwCUlIQ_gPTNAIn5';
 
 const DISCORD = { clientId: '1474106609516150857', guildId: '1504933039719973075' };
 const discordUrl = (redirect, state) => 'https://discord.com/oauth2/authorize?' + new URLSearchParams({
