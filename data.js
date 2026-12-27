@@ -55,14 +55,22 @@ async function store(query, options = {}) {
     headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json', ...options.headers },
     cache: 'no-store'
   }).catch(() => null);
-  if (!res || !res.ok) throw new Error('errServer');
+  if (!res) throw new Error('errServer|Supabase: no connection');
+  if (!res.ok) {
+    const info = await res.json().catch(() => ({}));
+    throw new Error(`errServer|Supabase ${res.status}: ${String(info.message || '').slice(0, 120)}`);
+  }
   return options.method ? null : res.json();
 }
-const put = (key, value) => store('?on_conflict=key', {
+const upsert = row => store('?on_conflict=key', {
   method: 'POST',
   headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
-  body: JSON.stringify([{ key, value, updated_at: new Date().toISOString() }])
+  body: JSON.stringify([row])
 });
+// نحفظ بالمفتاح والقيمة فقط، وإذا الجدول يشترط updated_at نرسله
+const put = (key, value) => upsert({ key, value }).catch(first =>
+  upsert({ key, value, updated_at: new Date().toISOString() }).catch(() => { throw first; }));
+const touch = () => put('hs2_version', [newId()]);
 
 async function readAll() {
   const rows = await store('?select=key,value&key=like.hs2_*');
@@ -111,12 +119,18 @@ const randomKey = () => [...crypto.getRandomValues(new Uint8Array(24))].map(x =>
 
 // الدخول بالديسكورد: الرتبة من السيرفر هي الأساس
 async function discordSignIn(db, accessToken) {
-  const res = await fetch(`https://discord.com/api/v10/users/@me/guilds/${DISCORD.guildId}/member`,
+  const ask = () => fetch(`https://discord.com/api/v10/users/@me/guilds/${DISCORD.guildId}/member`,
     { headers: { Authorization: `Bearer ${accessToken}` } }).catch(() => null);
-  need(res, 'errServer');
+  let res = await ask();
+  if (res?.status === 429) {
+    const wait = Number((await res.json().catch(() => ({}))).retry_after) || 2;
+    await new Promise(done => setTimeout(done, Math.min(wait, 10) * 1000));
+    res = await ask();
+  }
+  need(res, 'errServer|Discord: request blocked');
   need(res.status !== 401, 'errDiscordExpired');
   need(res.status !== 404, 'errNotMember');
-  need(res.ok, 'errServer');
+  need(res.ok, `errServer|Discord ${res.status}`);
   const member = await res.json();
   const rank = RANKS.find(r => (member.roles || []).includes(r.roleId));
   need(rank, 'errNoRole');
@@ -330,8 +344,8 @@ let queue = Promise.resolve();
 async function handle(fn, args) {
   if (fn === 'db_logout') return { ok: true };
   if (fn === 'db_version') {
-    const rows = await store('?select=key,updated_at&key=like.hs2_*');
-    return { v: rows.map(r => r.key + r.updated_at).sort().join() };
+    const rows = await store('?select=value&key=eq.hs2_version');
+    return { v: String(rows[0]?.value?.[0] || '') };
   }
   const version = (await handle('db_version')).v;
   const db = await readAll();
@@ -342,7 +356,7 @@ async function handle(fn, args) {
   }
   if (fn === 'db_discord') {
     const { acc, changed } = await discordSignIn(db, args.access);
-    if (changed) await put(KEYS.accounts, db.accounts);
+    if (changed) { await put(KEYS.accounts, db.accounts); await touch(); }
     return { token: `${acc.u}|d:${acc.sess}` };
   }
   const a = auth(db, args.tok);
@@ -354,6 +368,7 @@ async function handle(fn, args) {
       await put(`hs2_r_${item.id}`, item);
     } else await put(KEYS[name], name === 'audit' ? db.audit.slice(-500) : db[name]);
   }
+  await touch();
   return out || { ok: true };
 }
 
