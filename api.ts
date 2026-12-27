@@ -425,6 +425,7 @@ async function handle(fn, args, ip) {
   if (fn === 'db_version') return { v: version };
   if (fn === 'db_bootstrap') return { v: version, ...view(db, a) };
   need(fn === 'db_action', 'missing');
+  if (args.act === 'report.send') return sendReport(db, a, String(args.target || ''), args.body || {});
   const { changed, out } = await apply(db, a, args.act, decodeURIComponent(args.target || ''), args.body || {});
   for (const name of [...changed, 'audit']) {
     if (name === 'reports') {
@@ -436,16 +437,16 @@ async function handle(fn, args, ip) {
   // البوت: فشله ما يلغي الحفظ
   try {
     if (args.act === 'ticket.create') await openTicket(db.tickets.find(t => t.id === out.id), db.accounts);
-    if (args.act === 'report.create') await postReport(db.reports.find(r => r.id === out.id));
   } catch (e) { return { ...out, botError: `errBot|${e.message}` }; }
   return out || { ok: true };
 }
 
-async function discord(path, body) {
+async function discord(path, body, method = body ? 'POST' : 'GET') {
+  const form = body instanceof FormData;
   const res = await fetch(`https://discord.com/api/v10${path}`, {
-    method: body ? 'POST' : 'GET',
-    headers: { Authorization: `Bot ${env('DISCORD_BOT_TOKEN')}`, 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body)
+    method,
+    headers: { Authorization: `Bot ${env('DISCORD_BOT_TOKEN')}`, ...(form ? {} : { 'Content-Type': 'application/json' }) },
+    body: form ? body : body && JSON.stringify(body)
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`Discord ${res.status}: ${data.message || ''}`);
@@ -500,18 +501,48 @@ async function reportsChannel() {
   return channel.id;
 }
 
-async function postReport(r) {
-  const content = `📄 **تقرير جديد ${r.no}**\nالنوع: ${r.type}\nالمحقق: ${r.investigator} (${r.rank})\n` +
-    (r.people ? `الأشخاص: ${r.people}\n` : '') +
-    `\n**التفاصيل**\n${r.details.slice(0, 900)}\n\n**النتيجة**\n${r.result.slice(0, 500)}`;
-  const send = async () => discord(`/channels/${await reportsChannel()}/messages`,
-    { content: content.slice(0, 2000), allowed_mentions: { parse: [] } });
+// يعطي رتب "عرض كل التقارير" صلاحية الروم (يحتاج البوت Manage Permissions)
+async function allowReportRoles(channel) {
+  for (const r of RANKS)
+    if (r.roleId && r.perms.includes('viewAll'))
+      await discord(`/channels/${channel}/permissions/${r.roleId}`,
+        { type: 0, allow: r.full ? ALLOW : String(1024 + 65536) }, 'PUT').catch(() => {});
+}
+
+async function postReport(r, pdf) {
+  const content = `📄 **تقرير جديد ${r.no}**\nالنوع: ${r.type}\nالمحقق: ${r.investigator} (${r.rank})`;
+  // لو ما انعمل الـ PDF في المتصفح نرسل نص التقرير بداله
+  const text = `${content}\n\n**التفاصيل**\n${r.details.slice(0, 900)}\n\n**النتيجة**\n${r.result.slice(0, 500)}`;
+  const send = async () => {
+    const channel = await reportsChannel();
+    await allowReportRoles(channel);
+    const message = { content: (pdf ? content : text).slice(0, 2000), allowed_mentions: { parse: [] } };
+    let body = message;
+    if (pdf) {
+      body = new FormData();
+      body.append('payload_json', JSON.stringify(message));
+      body.append('files[0]', new Blob([Uint8Array.from(atob(pdf), c => c.charCodeAt(0))], { type: 'application/pdf' }), `${r.no}.pdf`);
+    }
+    await discord(`/channels/${channel}/messages`, body);
+  };
   try { await send(); } catch (e) {
     // الروم انحذف: نفتح واحد جديد
     if (env('REPORTS_CHANNEL_ID') || !e.message.startsWith('Discord 404')) throw e;
     await drop('?key=eq.hs2_reports_channel');
     await send();
   }
+}
+
+// إرسال التقرير للروم: صاحبه فقط، ومرة وحدة
+async function sendReport(db, a, id, body) {
+  const r = db.reports.find(x => x.id === id && !x.deletedAt);
+  need(r && mine(a, r), 'forbidden');
+  if (await readKey(`sent_${r.id}`)) return { ok: true };
+  const pdf = String(body.pdf || '');
+  need(!pdf || (pdf.startsWith('JVBERi') && pdf.length < 9e6 && /^[A-Za-z0-9+/=]+$/.test(pdf)), 'missing');
+  try { await postReport(r, pdf); } catch (e) { return { ok: true, botError: `errBot|${e.message}` }; }
+  await put(`sent_${r.id}`, true);
+  return { ok: true };
 }
 
 Deno.serve(async (req) => {
