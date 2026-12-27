@@ -1,6 +1,6 @@
 // الأساسيات: الاتصال بالسيرفر، الحالة، القوائم، الصور — By Fahad
 const $ = s => document.querySelector(s);
-const LOGO = 'assets/logo.jpg?v=5';
+const LOGO = 'logo.jpg?v=6';
 let DB = { v: 0, accounts: [], trash: [], me: null, ranks: [], members: [], reports: [], cases: [], tickets: [], audit: [], backups: [] };
 
 const load = k => ({ reports: DB.reports, db_cases: DB.cases, db_tickets: DB.tickets }[k] || []);
