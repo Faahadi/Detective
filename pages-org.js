@@ -78,7 +78,7 @@ function accountsPanel() {
         </div>
         <div class="form-row-2">
           <div class="form-group"><label>${acc ? t('newPwOptional') : t('password')}</label>
-            <input type="text" name="password" dir="ltr" minlength="6" autocomplete="off" /></div>
+            <input type="text" name="password" dir="ltr" minlength="8" autocomplete="off" /></div>
           <div class="form-group"><label>${t('hierarchyRank')}</label>
             <select name="level" id="accLevel" dir="ltr">
               ${[1, 2, 3, 4, 5, 6, 0].map(l => `<option value="${l}" ${l === level ? 'selected' : ''}>${esc(rankName(l))}</option>`).join('')}

@@ -74,6 +74,7 @@ async function act(method, url, body, msg = 'toastSaved') {
     if (url === '/auth/logout') save(DISCORD_KEY, '');
     await refresh(true);
     if (msg) toast(t(msg));
+    if (out?.botError) toast('انحفظ، لكن ما وصل للديسكورد: ' + out.botError.split('|')[1]);
     return out;
   } catch (e) {
     toast(errText({ forbidden: 'errForbidden', login: 'errSession', missing: 'errMissing' }[e.message] || e.message));
