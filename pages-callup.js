@@ -28,7 +28,7 @@ function callupPage(dept) {
         </div></div>
       <div class="form-row-2">
         <div class="form-group"><label>Summon from</label>
-          <select name="roleId" dir="ltr">${deptRoles(dept).map(r => `<option value="${r.id}">${esc(r.title)}</option>`).join('')}</select></div>
+          <select name="roleId" dir="ltr">${(me().summon || []).map(r => `<option value="${esc(r.id)}" ${r.id === deptRoles(dept)[0]?.id ? 'selected' : ''}>${esc(r.title)}</option>`).join('')}</select></div>
         <div class="form-group"><label>Time</label>
           <select name="time"><option value="dm">تواصل معي عبر الخاص لتحديد موعد</option><option value="now">Now</option></select></div>
       </div>
