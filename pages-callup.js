@@ -13,6 +13,7 @@ function callupPage(dept) {
   const d = DEPTS[dept];
   callupPick = null;
   return `
+  ${dept === 'academy' ? `<img class="academy-banner day" src="academy-day.jpg" alt="Police Academy"><img class="academy-banner night" src="academy-night.jpg" alt="Police Academy">` : ''}
   <div class="page-header"><div><h2 class="page-title">${d.title} — كول أب</h2></div></div>
   <div class="panel-card">
     <form id="cuf" class="styled-form" autocomplete="off">
@@ -80,3 +81,12 @@ function bindCallup() {
     btn.disabled = false;
   };
 }
+
+// بنر الأكاديمية: نهاري مع الوضع الفاتح، وليلي مع الداكن
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .academy-banner { width:100%; height:auto; border-radius:16px; margin-bottom:16px; }
+  .academy-banner.day { display:none; }
+  :root[data-theme="light"] .academy-banner.day { display:block; }
+  :root:not([data-theme="light"]) .academy-banner.night { display:block; }
+  :root[data-theme="light"] .academy-banner.night { display:none; }
+</style>`);
