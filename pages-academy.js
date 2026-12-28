@@ -61,9 +61,16 @@ const parseRoster = text => text.split(/^(?=(?:[TPCU]-\d+|\d{3})\t)/m).map(chunk
 async function bindRoster() {
   const d = await acApi('roster').catch(() => null), box = $('#acBox');
   if (!d || !box) return;
+  // الـ Commissioner أعلى سلطة، وبعده حسب الرقم العسكري
+  const order = r => /^commissioner/i.test(r.rank) ? 0 : ({ T: 1, P: 2, C: 3, U: 4 }[r.bn?.[0]] || 5);
+  d.list.sort((x, y) => order(x) - order(y) || String(x.bn).localeCompare(String(y.bn), 'en', { numeric: true }));
+  const profile = r => r.discord
+    ? `<a href="https://discord.com/users/${esc(r.discordId)}" target="_blank" rel="noopener" style="display:flex;gap:8px;align-items:center;color:inherit;text-decoration:none">
+        ${r.discord.avatar ? `<img src="${esc(r.discord.avatar)}" alt="" style="width:32px;height:32px;border-radius:50%">` : ''}<span>@${esc(r.discord.username)}</span></a>`
+    : `<span class="tk-log-meta">${d.linked && r.discordId ? 'مو بالسيرفر' : '—'}</span>`;
   box.innerHTML = `<div class="panel-card" style="overflow-x:auto"><table style="width:100%;text-align:center;white-space:nowrap" dir="ltr">
-    <tr>${['BN', 'Name', 'Rank', 'Administrative', ...d.certs].map(h => `<th style="padding:6px">${h}</th>`).join('')}</tr>
-    ${d.list.map((r, i) => `<tr><td>${esc(r.bn)}</td><td>${esc(r.name)}</td><td>${esc(r.rank)}</td><td>${esc(r.admin)}</td>
+    <tr>${['BN', 'Name', 'Discord', 'Rank', 'Administrative', ...d.certs].map(h => `<th style="padding:6px">${h}</th>`).join('')}</tr>
+    ${d.list.map((r, i) => `<tr><td>${esc(r.bn)}</td><td>${esc(r.name)}</td><td>${profile(r)}</td><td>${esc(r.rank)}</td><td>${esc(r.admin)}</td>
       ${d.certs.map(c => `<td><input type="checkbox" data-i="${i}" value="${c}" ${r.certs.includes(c) ? 'checked' : ''} ${d.boss ? '' : 'disabled'}></td>`).join('')}</tr>`).join('')}
     </table></div>
     ${d.boss ? `<details class="panel-card styled-form"><summary>استيراد الجدول (الصقه هنا، ويستبدل الموجود)</summary><textarea id="rsText"></textarea><button type="button" class="btn btn-primary btn-sm" id="rsSave">استيراد</button></details>` : ''}`;

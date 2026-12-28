@@ -13,7 +13,7 @@ const reply = (status, data) =>
 // الدخول بالديسكورد (ما يحتاج Client Secret)
 const DISCORD = { clientId: '1474106609516150857', guildId: '1504933039719973075' };
 const PERMS = ['viewAll', 'assignCases', 'editAll', 'publish', 'logs', 'deleteAll'];
-const RANK_PERMS = [...PERMS, 'tickets', 'allTickets']; // tickets: يستلم تذاكر رتبته ومن تحتها
+const RANK_PERMS = [...PERMS, 'tickets', 'allTickets', 'oversee']; // oversee: إشراف على كل الأقسام // tickets: يستلم تذاكر رتبته ومن تحتها
 
 // الرتب الافتراضية، وبعدها تتعدل من صفحة الإدارة. full = صلاحية كاملة (Chief)
 const DEFAULT_RANKS = [
@@ -25,6 +25,32 @@ const DEFAULT_RANKS = [
   { level: 1, title: 'Detective', tier: 'tier-detective', roleId: '1518588361529360494', perms: [] }
 ];
 let RANKS = DEFAULT_RANKS;
+
+// رتب الأقسام (خارج سلم التحقيقات)، وتتعدل كلها من صفحة الإدارة
+const SECTORS = ['detective', 'ia', 'academy', 'lspd', 'squad'];
+const xr = (id, title, sector, tickets) => ({ id, title, sectors: [sector], tickets });
+const SQUADS = [
+  { name: 'DELTA', leader: '1581429573218734251', co: '1581431642835386459', member: '1581432268411633704' },
+  { name: 'BRAVO', leader: '1581432942524108911', co: '1581433041665130597', member: '1581433175643529367' },
+  { name: 'Charlie', leader: '1581434982444830902', co: '1581435521509621890', member: '1581435759569801326' }
+];
+const SQUAD_XROLES = SQUADS.flatMap(s => [['leader', 'Leader'], ['co', 'Co Leader'], ['member', 'Member']]
+  .map(([k, n]) => xr(s[k], `${s.name} ${n}`, 'squad', false)));
+const DEFAULT_XROLES = [
+  xr('1511434080590364852', 'Head of Internal Affairs', 'ia', true),
+  xr('1511434081567637614', 'Assistant of Internal Affairs', 'ia', true),
+  xr('1511434089922560201', 'Internal Affairs Supervisor', 'ia', true),
+  xr('1511434090845438234', 'Internal Affairs Member', 'ia', false),
+  xr('1511434086684688545', 'Academy Commander', 'academy', true),
+  xr('1511434087636799749', 'Academy Deputy', 'academy', true),
+  xr('1511434091487297547', 'Academy Supervisor', 'academy', true),
+  xr('1511434092934205640', 'Academy Instructor', 'academy', false),
+  xr('1511434123485643064', 'HSS┋Los Santos Police', 'lspd', false),
+  ...SQUAD_XROLES
+];
+let XROLES = DEFAULT_XROLES;
+const CALLUP_CHANNEL = '1511434487597105154';
+const CALLUP_TIMES = { dm: 'تواصل معي عبر الخاص لتحديد موعد', now: 'Now' };
 const rankOf = l => RANKS.find(r => r.level === l);
 
 // الحسابات الأساسية (تتعدل بعدين من صفحة الإدارة)
@@ -36,7 +62,7 @@ const STARTERS = [
 ].map(a => ({ ...a, active: true }));
 
 // ---------- التخزين ----------
-const KEYS = { ranks: 'hs2_ranks', accounts: 'hs2_accounts', cases: 'hs2_cases', tickets: 'hs2_tickets', audit: 'hs2_audit' };
+const KEYS = { xroles: 'hs2_xroles', ranks: 'hs2_ranks', accounts: 'hs2_accounts', cases: 'hs2_cases', tickets: 'hs2_tickets', audit: 'hs2_audit' };
 
 async function store(query, options = {}) {
   // مفاتيح المشاريع الجديدة (sb_secret) وإلا المفتاح القديم
@@ -72,6 +98,20 @@ async function readAll() {
   db.accounts ??= STARTERS.map(a => ({ ...a }));
   for (const name of ['cases', 'tickets', 'audit']) db[name] ??= [];
   db.ranks = RANKS = (db.ranks || DEFAULT_RANKS.map(r => ({ ...r }))).sort((a, b) => b.level - a.level);
+  // الإشراف على الأقسام ينضاف مرة وحدة للرتب المحفوظة من قبل
+  if (!(await readKey('hs2_seed_oversee'))) {
+    const top = db.ranks.filter(r => ['1527401094123356370', '1517786516733165568'].includes(r.roleId) && !r.perms.includes('oversee'));
+    for (const r of top) r.perms = [...r.perms, 'oversee'];
+    if (top.length) await put(KEYS.ranks, db.ranks);
+    await put('hs2_seed_oversee', [1]);
+  }
+  // قائمة محفوظة من قبل السكواد: نضيف رتبه لها مرة وحدة
+  if (db.xroles && !(await readKey('hs2_seed_squad'))) {
+    db.xroles.push(...SQUAD_XROLES.filter(r => !db.xroles.some(x => x.id === r.id)).map(r => ({ ...r })));
+    await put(KEYS.xroles, db.xroles);
+  }
+  if (!(await readKey('hs2_seed_squad'))) await put('hs2_seed_squad', [1]);
+  db.xroles = XROLES = db.xroles || DEFAULT_XROLES.map(r => ({ ...r }));
   // الحساب اللي ما تعدلت صلاحياته يدوياً ياخذ صلاحيات رتبته الحالية
   for (const a of db.accounts) if (!a.custom) a.perms = PERMS.filter(p => rankOf(a.level)?.perms.includes(p));
   return db;
@@ -167,7 +207,8 @@ async function discordSignIn(db, accessToken) {
   need(res.ok, `errServer|Discord ${res.status}`);
   const member = await res.json();
   const rank = RANKS.find(r => (member.roles || []).includes(r.roleId));
-  need(rank, 'errNoRole');
+  const dept = XROLES.filter(r => (member.roles || []).includes(r.id)).map(r => r.id);
+  need(rank || dept.length, 'errNoRole');
 
   const user = member.user;
   let acc = db.accounts.find(x => x.discordId === user.id);
@@ -180,8 +221,10 @@ async function discordSignIn(db, accessToken) {
     });
   }
   need(acc.active, 'errNoRole');
-  acc.level = rank.level;
-  if (!acc.custom) acc.perms = PERMS.filter(p => rank.perms.includes(p));
+  acc.dept = dept;
+  acc.level = rank?.level || 0;
+  if (!rank) { acc.perms = []; delete acc.custom; }
+  else if (!acc.custom) acc.perms = PERMS.filter(p => rank.perms.includes(p));
   acc.avatar = user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128` : '';
   return { acc, changed: before !== JSON.stringify(acc) };
 }
@@ -192,7 +235,28 @@ const has = (a, p) => isFull(a) || (a.perms || []).includes(p);
 const level = a => (a.owner ? 100 : a.level);
 const rankHas = (a, p) => isFull(a) || !!rankOf(a.level)?.perms.includes(p);
 const mine = (a, x) => x.owner === a.u;
-const staffOn = (a, t) => rankHas(a, 'allTickets') || (rankHas(a, 'tickets') && level(a) >= t.toLevel);
+const myXroles = a => XROLES.filter(r => a.dept?.includes(r.id));
+const oversees = a => rankHas(a, 'oversee');
+function sectorsOf(a) {
+  if (oversees(a)) return SECTORS;
+  const list = [...(a.level ? rankOf(a.level)?.sectors || ['detective'] : []), ...myXroles(a).flatMap(r => r.sectors)];
+  // حساب بكلمة مرور بدون رتبة يبقى على مكتب التحقيقات مثل قبل
+  if (!a.level && !a.dept?.length) list.push('detective');
+  return SECTORS.filter(s => list.includes(s));
+}
+// تذاكر رتبة قسم: يستلمها أصحاب "استلام التذاكر" في نفس القسم والـ Chief
+const xroleStaff = (roleId) => {
+  const target = XROLES.find(r => r.id === roleId);
+  return XROLES.filter(r => r.id === roleId || (r.tickets && r.sectors.some(s => target?.sectors.includes(s))));
+};
+const staffOn = (a, t) => t.toRole
+  ? oversees(a) || xroleStaff(t.toRole).some(r => a.dept?.includes(r.id))
+  : rankHas(a, 'allTickets') || (rankHas(a, 'tickets') && level(a) >= t.toLevel);
+// الجهات اللي ينفتح لها تذكرة
+const recipients = () => [
+  ...RANKS.filter(r => r.perms.includes('tickets')).reverse().map(r => ({ value: `L:${r.level}`, title: r.title })),
+  ...XROLES.filter(r => r.tickets).map(r => ({ value: `R:${r.id}`, title: r.title }))
+];
 const approved = r => r.review === 'approved';
 const authorLevel = (db, r) => { const x = findAccount(db, r.owner); return x ? level(x) : 0; };
 // التحقق: الـ Chief، أو أي رتبة أعلى من صاحب التقرير وعندها "عرض كل التقارير"
@@ -208,14 +272,30 @@ const rules = {
 };
 
 // ---------- ما يشوفه كل حساب ----------
+const canCallup = a => sectorsOf(a).some(s => s === 'ia' || s === 'academy');
+// قائمة Summon from: كل الرتب ما عدا رتب التحقيق و LSPD
+const summonRoles = () => [
+  ...RANKS.filter(r => r.roleId && !/detective/i.test(r.title)).map(r => ({ id: r.roleId, title: r.title })),
+  ...XROLES.filter(r => r.sectors.some(s => s === 'ia' || s === 'academy')).map(r => ({ id: r.id, title: r.title }))
+];
+
 function view(db, a) {
+  const sectors = sectorsOf(a);
+  const me = { id: a.u, username: a.u, name: a.name, level: level(a),
+    rank: a.level || a.owner ? rankTitle(a.level) : myXroles(a)[0]?.title || rankTitle(0), avatar: a.avatar || '',
+    sectors, roles: a.dept || [], titles: [...new Set([...(a.level || a.owner ? [rankTitle(a.level)] : []), ...myXroles(a).map(r => r.title)])], summon: canCallup(a) ? summonRoles() : [] };
+  const tickets = db.tickets.filter(t => rules.seeTicket(a, t)).map(t => ({ ...t,
+    canManage: staffOn(a, t), canClose: staffOn(a, t) || mine(a, t), logs: has(a, 'logs') ? t.logs : [] }));
+  // بدون قسم التحقيقات: ما يوصله إلا تذاكره
+  if (!sectors.includes('detective')) return { me: { ...me, perms: {} }, recipients: recipients(), tickets,
+    ranks: [], xroles: [], members: [], reports: [], cases: [], audit: [], accounts: [], trash: [] };
   const live = list => list.filter(x => !x.deletedAt);
   const perms = Object.fromEntries(PERMS.map(p => [p, has(a, p)]));
   perms.manage = isFull(a);
   const trash = ['reports', 'cases'].flatMap(k => db[k].filter(x => x.deletedAt)
     .map(x => ({ id: x.id, title: x.type || x.title, time: x.deletedAt })));
   return {
-    me: { id: a.u, username: a.u, name: a.name, level: level(a), rank: rankTitle(a.level), avatar: a.avatar || '', perms },
+    me: { ...me, perms },
     ranks: RANKS,
     members: db.accounts.filter(x => x.active && x.level > 0).sort((x, y) => y.level - x.level)
       .map(x => ({ id: x.u, username: x.u, name: x.name, level: x.level, rank: rankTitle(x.level), avatar: x.avatar || '' })),
@@ -225,8 +305,7 @@ function view(db, a) {
       canEdit: rules.editReport(a, r), canDelete: rules.delReport(a, r) })),
     cases: live(db.cases).filter(c => rules.seeCase(a, c))
       .map(c => ({ ...c, canEdit: rules.editCase(a, c), canDelete: rules.delCase(a, c) })),
-    tickets: db.tickets.filter(t => rules.seeTicket(a, t)).map(t => ({ ...t,
-      canManage: staffOn(a, t), canClose: staffOn(a, t) || mine(a, t), logs: has(a, 'logs') ? t.logs : [] })),
+    tickets, recipients: recipients(), xroles: isFull(a) ? XROLES : [],
     audit: has(a, 'logs') ? db.audit.slice(-200).reverse() : [],
     accounts: isFull(a) ? [ownerAccount(), ...db.accounts].map(({ h, sess, ...x }) => x) : [],
     trash: isFull(a) ? trash : []
@@ -308,17 +387,20 @@ async function apply(db, a, act, target, body) {
   }
 
   if (act === 'ticket.create') {
-    const toLevel = Number(body.toLevel);
+    const to = String(body.to || `L:${body.toLevel}`);
+    const toRole = to.startsWith('R:') ? to.slice(2) : '';
+    const toLevel = toRole ? 0 : Number(to.slice(2));
+    const dest = toRole ? XROLES.find(r => r.id === toRole && r.tickets) : rankOf(toLevel)?.perms.includes('tickets') && rankOf(toLevel);
     const subject = clip(body.subject, 150);
     const text = clip(body.body, 5000);
-    need(rankOf(toLevel)?.perms.includes('tickets') && subject && text, 'missing');
+    need(dest && subject && text, 'missing');
     const last = Math.max(100, ...db.tickets.map(t => Number(String(t.code).replace(/\D/g, '')) || 0));
     const time = nowIso();
     const t = {
-      id: newId(), code: `TK-${last + 1}`, owner: a.u, ownerName: a.name, toLevel, recipient: rankTitle(toLevel), subject,
+      id: newId(), code: `TK-${last + 1}`, owner: a.u, ownerName: a.name, toLevel, ...(toRole ? { toRole } : {}), recipient: dest.title, subject,
       priority: ['high', 'urgent'].includes(body.priority) ? body.priority : 'normal', status: 'open', createdAt: time,
-      messages: [{ sender: a.name, isAdmin: rankHas(a, 'tickets'), time, text }],
-      logs: [{ time, actor: a.name, action: 'logOpened', note: rankTitle(toLevel) }]
+      messages: [{ sender: a.name, isAdmin: false, time, text }],
+      logs: [{ time, actor: a.name, action: 'logOpened', note: dest.title }]
     };
     db.tickets.push(t);
     log(act, t.code);
@@ -340,7 +422,7 @@ async function apply(db, a, act, target, body) {
     if (op === 'reply') {
       const text = clip(body.text, 5000);
       need(text && t.status !== 'closed', 'missing');
-      t.messages.push({ sender: a.name, isAdmin: rankHas(a, 'tickets'), time, text });
+      t.messages.push({ sender: a.name, isAdmin: staffOn(a, t), time, text });
       t.logs.push({ time, actor: a.name, action: 'logReply', note: text.slice(0, 70) });
     } else {
       const names = { closed: 'logClosed', open: 'logReopened', review: 'logReview' };
@@ -362,21 +444,46 @@ async function apply(db, a, act, target, body) {
     need(title && (!roleId || /^\d{15,22}$/.test(roleId)), 'badRank');
     need(!RANKS.some(r => String(r.level) !== target && (r.title === title || (roleId && r.roleId === roleId))), 'rankExists');
     const perms = RANK_PERMS.filter(p => (body.perms || []).includes(p));
+    const sectors = SECTORS.filter(x => (body.sectors || []).includes(x));
     if (target) {
       const r = rankOf(Number(target));
       need(r, 'missing');
       // رتبة Chief: يتغير اسمها فقط، عشان ما تنقفل الصلاحيات بالغلط
-      Object.assign(r, r.full ? { title } : { title, roleId, perms });
+      Object.assign(r, r.full ? { title } : { title, roleId, perms, sectors });
     } else {
       // الرتبة الجديدة تنحط تحت الرتبة المختارة مباشرة
       const i = db.ranks.findIndex(r => String(r.level) === String(body.below));
       need(i >= 0, 'missing');
       const upper = db.ranks[i], lower = db.ranks[i + 1];
-      db.ranks.push({ level: (upper.level + (lower?.level || 0)) / 2, title, roleId, perms, tier: (lower || upper).tier });
+      db.ranks.push({ level: (upper.level + (lower?.level || 0)) / 2, title, roleId, perms, sectors, tier: (lower || upper).tier });
       db.ranks.sort((x, y) => y.level - x.level);
     }
     log(act, title);
     return { changed: ['ranks'] };
+  }
+
+  if (act === 'xrole.save') {
+    const title = clip(body.title, 60);
+    const id = clip(body.roleId, 25);
+    need(title && /^\d{15,22}$/.test(id), 'badRank');
+    need(!XROLES.some(r => r.id !== target && (r.id === id || r.title === title)) && !RANKS.some(r => r.roleId === id), 'rankExists');
+    const data = { id, title, sectors: SECTORS.filter(x => (body.sectors || []).includes(x)), tickets: !!body.tickets };
+    need(data.sectors.length, 'badRank');
+    if (target) {
+      const r = XROLES.find(x => x.id === target);
+      need(r, 'missing');
+      Object.assign(r, data);
+    } else db.xroles.push(data);
+    log(act, title);
+    return { changed: ['xroles'] };
+  }
+
+  if (act === 'xrole.delete') {
+    const r = XROLES.find(x => x.id === target);
+    need(r, 'missing');
+    db.xroles = XROLES = XROLES.filter(x => x !== r);
+    log(act, r.title);
+    return { changed: ['xroles'] };
   }
 
   if (act === 'rank.delete') {
@@ -436,7 +543,7 @@ let queue = Promise.resolve();
 async function handle(fn, args, ip) {
   if (fn === 'db_logout') { await drop(`?key=eq.${await sessionKey(args.tok)}`); return { ok: true }; }
   const db = await readAll();
-  if (fn === 'db_version' || fn === 'db_bootstrap') { await auth(db, args.tok); await syncTickets(db); }
+  if (fn === 'db_version' || fn === 'db_bootstrap') { await auth(db, args.tok); await syncTickets(db); await endLeaves().catch(() => {}); }
   const version = String((await readKey('hs2_version'))?.[0] || '');
   if (fn === 'db_login') {
     const a = await passwordLogin(db, clip(args.p_user, 30), String(args.p_pass || '').slice(0, 200), ip);
@@ -451,6 +558,32 @@ async function handle(fn, args, ip) {
   if (fn === 'db_version') return { v: version };
   if (fn === 'db_bootstrap') return { v: version, ...view(db, a) };
   need(fn === 'db_action', 'missing');
+  // رتب الديسكورد (للاختيار عند إضافة رتبة)
+  if (args.act === 'discord.roles') {
+    need(isFull(a));
+    const list = await discord(`/guilds/${DISCORD.guildId}/roles`).catch(() => []);
+    return { roles: list.filter(r => r.name !== '@everyone' && !r.managed).sort((x, y) => y.position - x.position).map(r => ({ id: r.id, title: r.name })) };
+  }
+  if (args.act === 'squad.roster') {
+    need(sectorsOf(a).includes('squad'));
+    return squadRoster().catch(e => ({ squads: [], botError: `errBot|${e.message}` }));
+  }
+  if (['squad.home', 'squad.send', 'squad.report', 'squad.review'].includes(args.act)) {
+    need(sectorsOf(a).includes('squad'));
+    if (args.act === 'squad.home') return squadHome(a);
+    if (args.act === 'squad.send') return squadSend(a, args.body || {});
+    if (args.act === 'squad.report') return squadReport(a, args.body || {});
+    return squadReview(a, args.body || {});
+  }
+  if (String(args.act).startsWith('leave.')) return leave(a, args.act.split('.')[1], args.body || {});
+  if (String(args.act).startsWith('academy.')) return academy(a, args.act.split('.')[1], args.body || {});
+  if (args.act === 'tree.get')
+    return sectorTree(a, String(args.body?.sector)).catch(e => {
+      if (e.message === 'forbidden') throw e;
+      return { groups: [], botError: `errBot|${e.message}` };
+    });
+  if (String(args.act).startsWith('callup.')) return callup(db, a, args.act.split('.')[1], args.body || {});
+  need(sectorsOf(a).includes('detective') || String(args.act).startsWith('ticket.'));
   if (args.act === 'report.send') return sendReport(db, a, String(args.target || ''), args.body || {});
   const { changed, out, removed } = await apply(db, a, args.act, decodeURIComponent(args.target || ''), args.body || {});
   for (const name of [...changed, 'audit']) {
@@ -505,9 +638,10 @@ async function openTicket(t, accounts) {
     { id: DISCORD.guildId, type: 0, deny: '1024' }, // مخفي عن الجميع
     { id: bot.id, type: 1, allow: ALLOW }
   ];
-  for (const r of RANKS)
-    if (r.roleId && (r.perms.includes('allTickets') || (r.perms.includes('tickets') && r.level >= t.toLevel)))
-      overwrites.push({ id: r.roleId, type: 0, allow: ALLOW });
+  const staff = t.toRole
+    ? [...xroleStaff(t.toRole).map(r => r.id), ...RANKS.filter(r => r.full || r.perms.includes('oversee')).map(r => r.roleId)]
+    : RANKS.filter(r => r.perms.includes('allTickets') || (r.perms.includes('tickets') && r.level >= t.toLevel)).map(r => r.roleId);
+  for (const id of new Set(staff.filter(Boolean))) overwrites.push({ id, type: 0, allow: ALLOW });
 
   const owner = accounts.find((a) => a.u === t.owner);
   if (owner?.discordId) {
@@ -522,7 +656,7 @@ async function openTicket(t, accounts) {
     permission_overwrites: overwrites
   });
   t.channelId = channel.id;
-  const role = rankOf(t.toLevel)?.roleId;
+  const role = t.toRole || rankOf(t.toLevel)?.roleId;
   const head = `${role ? `<@&${role}>` : ''}\n**${t.code} | ${t.subject}**\nمن: ${t.ownerName} • الأولوية: ${t.priority}\n\n`;
   await discord(`/channels/${channel.id}/messages`, {
     content: (head + (t.messages?.[0]?.text || '')).slice(0, 2000),
@@ -550,7 +684,7 @@ async function pullMessages(t, accounts) {
     const acc = accounts.find(x => x.discordId === m.author.id);
     const text = [m.content, ...(m.attachments || []).map(f => f.url)].filter(Boolean).join('\n') ||
       '[رسالة بدون نص: فعّل Message Content Intent للبوت]';
-    t.messages.push({ sender: acc?.name || m.author.global_name || m.author.username, isAdmin: acc ? rankHas(acc, 'tickets') : false,
+    t.messages.push({ sender: acc?.name || m.author.global_name || m.author.username, isAdmin: acc ? staffOn(acc, t) : false,
       time: m.timestamp, text: clip(text, 5000), discordMsg: m.id });
     changed = true;
   }
@@ -573,6 +707,238 @@ async function deleteRoom(t) {
   if (channel) await discord(`/channels/${channel}`, undefined, 'DELETE').catch(e => { if (!e.message.startsWith('Discord 404')) throw e; });
   delete t.channelId;
   delete t.lastMsg;
+}
+
+// ---------- الكول أب ----------
+async function callup(db, a, op, body) {
+  need(canCallup(a));
+  if (op === 'search') {
+    const q = clip(body.q, 40);
+    if (q.length < 2) return { members: [] };
+    const list = await discord(`/guilds/${DISCORD.guildId}/members/search?limit=10&query=${encodeURIComponent(q)}`);
+    return { members: list.map(m => ({ id: m.user.id, name: m.nick || m.user.global_name || m.user.username, username: m.user.username })) };
+  }
+  need(op === 'send', 'missing');
+  const target = clip(body.userId, 25);
+  const reasons = [...new Set((body.reasons || []).map(String))].filter(c => /^[1-5]-\d{1,2}$/.test(c)).slice(0, 20);
+  const role = summonRoles().find(r => r.id === body.roleId);
+  need(/^\d{15,22}$/.test(target) && reasons.length && role && Object.hasOwn(CALLUP_TIMES, body.time), 'missing');
+
+  const text = from => `\`Name :\` <@${target}>\n\`Reason:\` ${reasons.join(', ')}\n\`Summon from:\` ${from}\n\`Time : ${CALLUP_TIMES[body.time]}\``;
+  let warn = '';
+  try {
+    await discord(`/guilds/${DISCORD.guildId}/members/${target}`); // لازم يكون في السيرفر
+    await discord(`/channels/${CALLUP_CHANNEL}/messages`,
+      { content: text(`<@&${role.id}>`), allowed_mentions: { users: [target], roles: [role.id] } });
+    try {
+      const dm = await discord('/users/@me/channels', { recipient_id: target });
+      await discord(`/channels/${dm.id}/messages`,
+        { content: text(a.discordId ? `<@${a.discordId}>` : a.name), allowed_mentions: { parse: [] } });
+    } catch { warn = 'انرسل في الروم، لكن خاص العضو مقفل'; }
+  } catch (e) { return { botError: `errBot|${e.message}` }; }
+  db.audit.push({ time: nowIso(), actor: a.name, action: 'callup', target: `${target} • ${reasons.join(', ')}` });
+  await put(KEYS.audit, db.audit.slice(-500));
+  await touch();
+  return { ok: true, warn };
+}
+
+// أعضاء السيرفر ورتبهم (يتحدث كل 5 دقائق)
+async function guildMembers() {
+  const cached = (await readKey('hs2_member_cache2'))?.[0];
+  if (cached && Date.now() - cached.time < 5 * 60000) return cached.list;
+  const list = [];
+  let after = '0';
+  for (;;) {
+    const page = await discord(`/guilds/${DISCORD.guildId}/members?limit=1000&after=${after}`);
+    list.push(...page.filter(m => m.roles.length).map(m => ({ id: m.user.id, name: m.nick || m.user.global_name || m.user.username, username: m.user.username, roles: m.roles,
+      avatar: m.user.avatar ? `https://cdn.discordapp.com/avatars/${m.user.id}/${m.user.avatar}.png?size=64` : '' })));
+    if (page.length < 1000 || list.length >= 10000) break;
+    after = page[page.length - 1].user.id;
+  }
+  await put('hs2_member_cache2', [{ time: Date.now(), list }]);
+  return list;
+}
+const holdersOf = (list, roleId) => list.filter(m => m.roles.includes(roleId)).map(m => ({ id: m.id, name: m.name }));
+
+async function squadRoster() {
+  const all = await guildMembers();
+  return { squads: SQUADS.map(s => ({ name: s.name, leader: holdersOf(all, s.leader), co: holdersOf(all, s.co), member: holdersOf(all, s.member) })) };
+}
+
+// السلم الهرمي لأي قسم: القيادة فوق، وتحتها رتب القسم
+async function sectorTree(a, sector) {
+  need(sectorsOf(a).includes(sector));
+  const all = await guildMembers();
+  const level = r => ({ title: r.title, members: holdersOf(all, r.id || r.roleId) });
+  const command = RANKS.filter(r => r.roleId && !/detective/i.test(r.title)).map(level);
+  const groups = [{ name: 'القيادة', levels: command }];
+  if (sector === 'squad') groups.push(...SQUADS.map(s => ({ name: s.name,
+    levels: [['leader', 'Leader'], ['co', 'Co Leader'], ['member', 'Member']].map(([k, n]) => level({ id: s[k], title: n })) })));
+  else groups.push({ name: '', levels: XROLES.filter(r => r.sectors.includes(sector)).map(level) });
+  return { groups };
+}
+
+// ---------- تعاميم تحديات السكواد وتقاريرها ----------
+const myRole = (a, s) => ['leader', 'co', 'member'].find(k => a.dept?.includes(s[k])) || '';
+const rows = async (prefix) => (await store(`?select=value&key=like.${prefix}*`)).map(r => r.value);
+const newest = list => list.sort((x, y) => String(y.time).localeCompare(String(x.time)));
+const leads = (a, name) => oversees(a) || ['leader', 'co'].includes(myRole(a, SQUADS.find(s => s.name === name) || {}));
+
+async function sendDM(userId, content) {
+  const dm = await discord('/users/@me/channels', { recipient_id: userId });
+  // ديسكورد يحد الرسالة بـ 2000 حرف
+  for (let i = 0; i < content.length; i += 1900)
+    await discord(`/channels/${dm.id}/messages`, { content: content.slice(i, i + 1900), allowed_mentions: { parse: [] } });
+}
+
+// الإشراف يرسل لكل السكوادات، والليدر لسكواده
+const sendable = a => SQUADS.filter(s => oversees(a) || myRole(a, s) === 'leader').map(s => s.name);
+
+async function squadHome(a) {
+  const mine = SQUADS.filter(s => myRole(a, s)).map(s => ({ name: s.name, role: myRole(a, s) }));
+  const visible = oversees(a) ? SQUADS.map(s => s.name) : mine.map(m => m.name);
+  const sendTo = sendable(a);
+  const circulars = newest(await rows('sqc_')).filter(c => c.to.some(n => visible.includes(n))).slice(0, 12);
+  const reports = newest(await rows('sqr_')).filter(r => r.owner === a.u || leads(a, r.squad)).slice(0, 60)
+    .map(r => ({ ...r, canReview: r.status === 'pending' && r.owner !== a.u && leads(a, r.squad) }));
+  return { canSend: sendTo.length > 0, canReviewAny: SQUADS.some(s => leads(a, s.name)), names: sendTo, mine, circulars, reports, me: a.u };
+}
+
+async function squadSend(a, body) {
+  const to = sendable(a).filter(n => (body.squads || []).includes(n));
+  const items = [...new Set((body.items || []).map(x => clip(x, 400)).filter(Boolean))];
+  const start = clip(body.start, 10), end = clip(body.end, 10);
+  need(to.length && items.length >= 3 && items.length <= 5 && /^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end) && start <= end, 'missing');
+  const c = { id: newId(), time: nowIso(), from: a.name, to, items, start, end };
+  await put(`sqc_${c.id}`, c);
+
+  let sent = 0, failed = 0, warn = '';
+  try {
+    await drop('?key=eq.hs2_member_cache2'); // نبي أحدث كشف للأعضاء
+    const { squads } = await squadRoster();
+    for (const squad of squads.filter(s => to.includes(s.name))) {
+      const text = `\`\`\`\nبـسـم الله الـرّحـمـن الـرّحـيـم\n\`\`\`\n# Squads | Weekly Challenges\nالمهام الأسبوعية — سكواد ${squad.name}\n` +
+        `الفترة: ${start} - ${end}\n\n${items.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n\nارفع تقريرك من الموقع (قسم السكواد).\nمن: ${a.name}`;
+      for (const id of new Set([...squad.leader, ...squad.co, ...squad.member].map(m => m.id)))
+        await sendDM(id, text).then(() => sent++, () => failed++);
+    }
+  } catch (e) { warn = `errBot|${e.message}`; }
+  return { ok: true, sent, failed, ...(warn ? { botError: warn } : {}) };
+}
+
+async function squadReport(a, body) {
+  const c = (await readKey(`sqc_${clip(body.circularId, 40).replace(/[^a-z0-9]/g, '')}`));
+  const squad = SQUADS.find(s => c?.to.includes(s.name) && myRole(a, s));
+  const item = Number(body.item);
+  const text = clip(body.text, 5000);
+  need(c && squad && Number.isInteger(item) && c.items[item] && text, 'missing');
+  const r = { id: newId(), time: nowIso(), circularId: c.id, item, challenge: c.items[item], squad: squad.name,
+    owner: a.u, ownerName: a.name, text, images: images(body.images).slice(0, 6), status: 'pending' };
+  await put(`sqr_${r.id}`, r);
+  let warn = '';
+  try {
+    const roster = (await squadRoster()).squads.find(s => s.name === squad.name);
+    for (const m of roster.co)
+      await sendDM(m.id, `📋 تقرير تحدي جديد من **${a.name}** (سكواد ${squad.name})\n${r.challenge}\nراجعه من الموقع.`);
+  } catch { warn = 'انحفظ التقرير، لكن ما وصل تنبيه للـ Co Leader'; }
+  return { ok: true, warn };
+}
+
+async function squadReview(a, body) {
+  const r = await readKey(`sqr_${String(body.id || '').replace(/[^a-z0-9]/g, '')}`);
+  need(r && r.owner !== a.u && leads(a, r.squad) && ['approved', 'rejected'].includes(body.decision));
+  Object.assign(r, { status: body.decision, reviewedBy: a.name, note: clip(body.note, 500) });
+  await put(`sqr_${r.id}`, r);
+  const owner = r.owner && (await readAll()).accounts.find(x => x.u === r.owner);
+  if (owner?.discordId) await sendDM(owner.discordId,
+    `${r.status === 'approved' ? '✅ تم اعتماد' : '❌ تم رفض'} تقريرك: ${r.challenge}\nبواسطة ${a.name}${r.note ? `\nالملاحظة: ${r.note}` : ''}`).catch(() => {});
+  return { ok: true };
+}
+
+// ---------- الإجازات ----------
+const LEAVE_CHANNEL = '1532700676759490650';
+const today = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // توقيت السعودية
+const leaveText = {
+  approved: (l, by) => `\`السلام عليكم ورحمة الله وبركاته\`\n**معك مسؤول الإجازات (${by}) من شرطة HellState**\n\n**حبيت أبلغك أنه تم قبول إجازتك بنجاح ,\nساعات العمل تم تغييرها ولاتوجد اي ساعة عمل مطلوبه منك في الفترة**\n> **من تاريخ ( ${l.start} )**\n> **الى تاريخ ( ${l.end} )**\n\n**علما بأن في حال تم رصدك داخل السيرفر بأي شخصية اخرى سوف يتم قطع اجازتك ومحاسبتك على بند 11-3**\n\n**__شاكرين لك على إهتمامك , نتمنى لك إجازة سعيدة__**`,
+  rejected: (l, by) => `السلام عليكم ورحمة الله وبركاته\nمعك (${by}) من شؤون الشرطة حبيت ابلغك بأن اجازتك مرفوضه بسبب ${l.note}`,
+  ended: (l) => `\`سلام عليكم و رحمة الله و بركاته\`\n**__معك ( ${l.reviewedBy} ) من شؤون الشرطة, حبيت ابلغك بإن اجازتك انتهت و عليك مباشرة الميدان\nفي حال لديك أي أسباب تمنع انك تباشر عليك مراجعة شؤون بالمناقشة\nويعطيك العافيه__**`
+};
+async function leaveNotify(l, kind) {
+  const content = (l.discordId ? `<@${l.discordId}>\n` : `${l.name}\n`) + leaveText[kind](l, l.reviewedBy);
+  // الانتهاء خاص بس، والقبول والرفض خاص + الروم
+  if (l.discordId) await sendDM(l.discordId, content).catch(() => {});
+  if (kind !== 'ended') await discord(`/channels/${LEAVE_CHANNEL}/messages`, { content, allowed_mentions: { users: l.discordId ? [l.discordId] : [] } });
+}
+// رسالة الانتهاء: تنفحص كل 10 دقائق بالكثير وقت ما يكون الموقع مفتوح
+async function endLeaves() {
+  if (Date.now() - ((await readKey('hs2_leave_check'))?.[0] || 0) < 600000) return;
+  await put('hs2_leave_check', [Date.now()]);
+  for (const l of await rows('lv_'))
+    if (l.status === 'approved' && !l.ended && l.end < today()) {
+      try { await leaveNotify(l, 'ended'); await put(`lv_${l.id}`, { ...l, ended: true }); } catch {}
+    }
+}
+async function leave(a, op, body) {
+  const sectors = sectorsOf(a), reviewer = sectors.includes('ia');
+  need(reviewer || sectors.includes('lspd'));
+  if (op === 'list') return { reviewer, list: newest(await rows('lv_')).filter(l => reviewer || l.owner === a.u).slice(0, 50)
+    .map(l => ({ ...l, canReview: reviewer && l.status === 'pending' && l.owner !== a.u })) };
+  if (op === 'request') {
+    const start = clip(body.start, 10), end = clip(body.end, 10), reason = clip(body.reason, 500);
+    const date = d => /^\d{4}-\d{2}-\d{2}$/.test(d);
+    need(date(start) && date(end) && start <= end && end >= today() && reason, 'missing');
+    const l = { id: newId(), time: nowIso(), owner: a.u, name: a.name, discordId: a.discordId || '', start, end, reason, status: 'pending' };
+    await put(`lv_${l.id}`, l);
+    return { ok: true };
+  }
+  const l = await readKey(`lv_${String(body.id || '').replace(/[^a-z0-9]/g, '')}`);
+  const note = clip(body.note, 500);
+  need(op === 'review' && reviewer && l?.status === 'pending' && l.owner !== a.u && ['approved', 'rejected'].includes(body.decision));
+  need(body.decision === 'approved' || note, 'missing');
+  Object.assign(l, { status: body.decision, reviewedBy: a.name, note });
+  await put(`lv_${l.id}`, l);
+  try { await leaveNotify(l, l.status); } catch (e) { return { ok: true, botError: `errBot|${e.message}` }; }
+  return { ok: true };
+}
+
+// ---------- الأكاديمية وجدول الشرطة ----------
+const CERTS = ['Interceptor', 'Airship', 'Motorcycle', 'Negotiator', 'DOC', 'K-9', 'Dispatch'];
+async function academy(a, op, body) {
+  const staff = sectorsOf(a).includes('academy'), boss = oversees(a);
+  const id = String(body.discordId || '').replace(/\D/g, '').slice(0, 22);
+  if (op === 'roster') {
+    const members = await guildMembers().catch(() => null);
+    const list = ((await readKey('roster')) || []).map(r => {
+      const m = members?.find(x => x.id === r.discordId);
+      return { ...r, discord: m ? { name: m.name, username: m.username, avatar: m.avatar } : null };
+    });
+    return { boss, certs: CERTS, linked: !!members, list };
+  }
+  if (op === 'saveRoster') {
+    need(boss && Array.isArray(body.list) && body.list.length <= 500);
+    await put('roster', body.list.map(r => ({ bn: clip(r.bn, 10), name: clip(r.name, 60), rank: clip(r.rank, 60), admin: clip(r.admin, 60),
+      discordId: clip(r.discordId, 22), certs: CERTS.filter(c => (r.certs || []).includes(c)) })));
+    return { ok: true };
+  }
+  need(staff);
+  if (op === 'cadets') return { staff, list: await rows('cd_') };
+  if (op === 'mark') {
+    need(id.length >= 15);
+    const c = (await readKey(`cd_${id}`)) || { discordId: id, name: '', hours: 0, mdt: 0, dispatch: 0, negotiation: 0, evals: [] };
+    if (body.name) c.name = clip(body.name, 60);
+    if (body.field === 'eval') {
+      need(!c.evals.some(e => e.date === today()), 'missing'); // تقييم واحد باليوم
+      c.evals.push({ date: today(), by: a.name, note: clip(body.note, 300) });
+    } else if (['hours', 'mdt', 'dispatch', 'negotiation'].includes(body.field)) c[body.field] = Math.max(0, Number(body.value) || 0);
+    await put(`cd_${id}`, c);
+    return { ok: true };
+  }
+  if (op === 'exam') return { boss, text: (await readKey('ac_exam'))?.[0] || '', results: newest(await rows('ex_')).slice(0, 30) };
+  if (op === 'saveExam') { need(boss || XROLES.some(r => /Commander|Deputy/.test(r.title) && r.sectors.includes('academy') && a.dept?.includes(r.id))); await put('ac_exam', [clip(body.text, 30000)]); return { ok: true }; }
+  need(op === 'grade' && clip(body.name, 60), 'missing');
+  const r = { id: newId(), time: nowIso(), name: clip(body.name, 60), by: a.name, score: Number(body.score) || 0, total: Number(body.total) || 0 };
+  await put(`ex_${r.id}`, r);
+  return { ok: true };
 }
 
 async function reportsChannel() {
