@@ -125,7 +125,7 @@ function squadHomeHtml(d) {
 
   return (d.canSend ? sendFormHtml(d) : '') +
     (circulars || '<div class="empty-state"><span>ما فيه تعاميم</span></div>') +
-    (reports ? `<h3 style="margin:20px 0 10px">تقارير التحديات</h3>${reports}` : '');
+    (reports || d.canReviewAny ? `<h3 style="margin:20px 0 10px">تقارير التحديات</h3>${reports || '<div class="empty-state"><span>ما وصلك تقارير للحين</span></div>'}` : '');
 }
 
 async function drawSquadHome() {

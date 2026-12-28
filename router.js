@@ -16,18 +16,55 @@ const mySectors = () => (me()?.sectors || []).filter(s => SECTORS[s]);
 const sectorHome = s => s === 'detective' ? 'home' : s === 'lspd' ? 'tickets' : s;
 const currentSector = () => {
   const list = mySectors(), saved = sessionStorage.getItem('db_sector');
-  return list.includes(saved) ? saved : list.length === 1 ? list[0] : '';
+  return list.includes(saved) ? saved : '';
 };
 
+// الصفحة الرئيسية: ملف العسكري وأقسامه
 function sectorsPage() {
+  const m = me();
   return `
-  <div class="page-header"><div><h2 class="page-title">اختر القسم</h2></div></div>
+  <div class="panel-card" style="margin-bottom:20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+    ${avatar(m)}
+    <div>
+      <h2 class="page-title" dir="auto">${esc(m.name)}</h2>
+      <div class="tk-log-meta" dir="ltr">@${esc(m.username)}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${(m.titles?.length ? m.titles : [m.rank]).map(x => `<span class="tag" dir="ltr">${esc(x)}</span>`).join('')}</div>
+    </div>
+  </div>
+  <h3>الأقسام</h3>
   <div class="cards-grid">${mySectors().map(s => `
     <button type="button" class="panel-card" data-sector="${s}" style="cursor:pointer;text-align:center;font:inherit;color:inherit;padding:40px 16px">
       <i class="fa-solid ${SECTORS[s].icon}" style="font-size:2.4rem" aria-hidden="true"></i>
       <h3 style="margin:14px 0 0">${SECTORS[s].title}</h3>
     </button>`).join('')}</div>`;
 }
+
+// ---------- السلم الهرمي لكل قسم ----------
+function treePage() {
+  return `
+  <div class="page-header"><div><h2 class="page-title">السلم الإداري — ${SECTORS[currentSector()]?.title || ''}</h2></div></div>
+  <div id="treeBox"><div class="empty-state"><span>...</span></div></div>`;
+}
+async function bindTree() {
+  let out;
+  try { out = await rpc('db_action', { tok: token, act: 'tree.get', body: { sector: currentSector() } }); } catch (e) { out = { botError: e.message }; }
+  const box = $('#treeBox');
+  if (!box) return;
+  if (out.botError) { box.innerHTML = `<div class="empty-state"><span>تعذر جلب الأعضاء: ${esc(out.botError.split('|').pop())}</span></div>`; return; }
+  box.innerHTML = (out.groups || []).map(g => `
+    <div class="panel-card" style="margin-bottom:16px">
+      ${g.name ? `<div class="panel-header"><h3 dir="auto">${esc(g.name)}</h3></div>` : ''}
+      <div class="org-tree">${g.levels.map((l, i) => `
+        <div class="tree-level">
+          ${i ? '<div class="tree-connector" aria-hidden="true"></div>' : ''}
+          <div class="tree-level-label" dir="ltr">${esc(l.title)}</div>
+          <div class="tree-nodes ${l.members.length > 1 ? 'has-multiple' : ''}">${l.members.length
+            ? l.members.map(x => `<div class="tree-node"><div class="tree-node-name" dir="auto">${esc(x.name)}</div></div>`).join('')
+            : `<div class="tree-node" style="opacity:.72;border-style:dashed"><span class="tree-node-empty">${t('rankVacant')}</span></div>`}</div>
+        </div>`).join('')}</div>
+    </div>`).join('');
+}
+
 function bindSectors() {
   document.querySelectorAll('[data-sector]').forEach(b => {
     b.onclick = () => {
@@ -50,13 +87,12 @@ function route(keepScroll) {
   if (me()) {
     const list = mySectors();
     // اللي عنده أكثر من قسم يختار أول، واللي عنده قسم واحد يدخله على طول
-    if (page === 'home' && list.length > 1 && !currentSector()) page = 'sectors';
-    if (page === 'sectors' && list.length < 2) page = 'home';
+    if (page === 'home' && !currentSector()) page = 'sectors';
     if (page === 'home' && currentSector()) page = sectorHome(currentSector());
     // التذاكر والإدارة مشتركة بين الأقسام
-    const shared = ['sectors', 'tickets', 'admin', 'login'].includes(page);
-    const sector = shared ? currentSector() || (['tickets', 'admin'].includes(page) ? list[0] : '') : list.includes(page) ? page : 'detective';
-    if (!shared && !list.includes(sector)) page = list.length > 1 ? 'sectors' : sectorHome(list[0]);
+    const shared = ['sectors', 'tickets', 'admin', 'login', 'tree', 'profile'].includes(page);
+    const sector = shared ? currentSector() || (['tickets', 'admin', 'tree', 'profile'].includes(page) ? list[0] : '') : list.includes(page) ? page : 'detective';
+    if (!shared && !list.includes(sector)) page = 'sectors';
     else if (sector) sessionStorage.setItem('db_sector', sector);
     if (page === 'sectors') sessionStorage.removeItem('db_sector');
   } else sessionStorage.removeItem('db_sector');
@@ -71,6 +107,7 @@ function route(keepScroll) {
     tickets: ticketsPage,
     hierarchy: hierarchyPage,
     admin,
+    tree: treePage,
     squad: squadPage,
     sectors: sectorsPage,
     ia: () => callupPage('ia'),
@@ -93,6 +130,7 @@ function route(keepScroll) {
   if (page === 'tickets') bindTickets();
   if (page === 'admin') bindAdmin();
   if (page === 'sectors') bindSectors();
+  if (page === 'tree') bindTree();
   if (page === 'squad') bindSquad();
   if (page === 'ia' || page === 'academy') bindCallup();
   if (['new', 'newHome', 'edit'].includes(page) && $('#rf')) bindReport();
