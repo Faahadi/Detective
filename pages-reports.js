@@ -24,6 +24,12 @@ function reports() {
       </a>
     </div>
   </div>
+  ${load('reports').some(r => r.canReview && r.review === 'pending') ? `
+  <div class="panel-card" style="margin-bottom:16px">
+    <div class="panel-header"><h3>بانتظار تحققك</h3></div>
+    <div class="tk-log-list">${load('reports').filter(r => r.canReview && r.review === 'pending').map(r => `
+      <a class="tk-log-row" href="#view/${esc(r.id)}"><span><strong dir="ltr">${esc(r.no)}</strong> — ${esc(r.type)}</span><span class="tk-log-meta">${esc(r.ownerName)}</span></a>`).join('')}</div>
+  </div>` : ''}
   <div class="panel-card">
     <div id="reportsListWrap">
       ${R.length
@@ -203,6 +209,27 @@ async function sendReportPdf(id) {
 }
 
 // ---------- عرض التقرير وتصدير PDF ----------
+// ختم باسم اللي رفع القضية، وتحته نتيجة التحقق
+const reviewText = r => r.review === 'approved' ? `معتمد: ${r.reviewedBy}` : r.review === 'rejected' ? `مرفوض: ${r.reviewedBy}` : 'بانتظار التحقق';
+function stampHtml(r) {
+  const name = r.ownerName || DB.members.find(x => x.id === r.owner)?.name || r.owner || r.investigator;
+  return `<div style="display:flex;justify-content:flex-end;margin:12px 0">
+    <div style="width:190px;height:190px;border-radius:50%;border:5px double #1f3a8a;color:#1f3a8a;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;transform:rotate(-8deg);padding:12px;box-sizing:border-box;line-height:1.6">
+      <small style="font-weight:700">مكتب التحقيقات • LSPD</small>
+      <span style="font-size:.75rem">رفع القضية</span>
+      <strong style="font-size:1.15rem">${esc(name)}</strong>
+      ${r.rank ? `<span dir="ltr" style="font-size:.7rem">${esc(r.rank)}</span>` : ''}
+      ${r.review ? `<span style="font-size:.72rem;font-weight:700">${esc(reviewText(r))}</span>` : ''}
+    </div>
+  </div>`;
+}
+
+async function reviewReport(id, decision) {
+  const note = decision === 'rejected' ? prompt('سبب الرفض') : '';
+  if (note === null) return;
+  if (await act('POST', `/api/reports/${id}/review`, { decision, note })) route();
+}
+
 function docHtml(r) {
   const people = (r.people || '').split(/[,،]/).map(s => s.trim()).filter(Boolean);
   const imgs = a => a?.length ? `<div class="imgs">${a.map(s => `<img src="${esc(s)}" alt="">`).join('')}</div>` : '';
@@ -226,6 +253,7 @@ function docHtml(r) {
     </div>
     <div class="box"><h4>${t('details')}</h4><p>${esc(r.details)}</p>${imgs(r.detailsImgs)}</div>
     <div class="box"><h4>${t('result')}</h4><p>${esc(r.result)}</p>${imgs(r.resultImgs)}</div>
+    ${stampHtml(r)}
     <div class="sign">
       <div class="sig fancy" style="font-size:2.4rem">${esc(r.investigator)}</div>
       <small>${t('signature')}</small>
@@ -248,6 +276,9 @@ function view(id) {
       <h2 class="page-title">${esc(r.type)}</h2>
     </div>
     <div class="header-actions">
+      ${r.review ? `<span class="tag ${r.review === 'approved' ? 'tag-green' : r.review === 'rejected' ? 'tag-red' : 'tag-amber'}">${esc(reviewText(r))}</span>` : ''}
+      ${r.canReview && r.review !== 'approved' ? `<button type="button" class="btn btn-primary btn-sm" onclick="reviewReport('${esc(r.id)}','approved')">اعتماد</button>` : ''}
+      ${r.canReview && r.review !== 'rejected' ? `<button type="button" class="btn btn-danger btn-sm" onclick="reviewReport('${esc(r.id)}','rejected')">رفض</button>` : ''}
       <button type="button" class="btn btn-primary btn-sm" onclick="exportPdf()">
         <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
         <span>${t('exportPdf')}</span>
@@ -256,6 +287,7 @@ function view(id) {
       <a class="btn btn-outline btn-sm" href="#home">${t('back')}</a>
     </div>
   </div>
+  ${r.reviewNote && r.review === 'rejected' ? `<div class="panel-card noprint" style="margin-bottom:12px">سبب الرفض: ${esc(r.reviewNote)}</div>` : ''}
   ${docHtml(r)}`;
 }
 function exportPdf() {

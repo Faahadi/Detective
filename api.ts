@@ -193,10 +193,14 @@ const level = a => (a.owner ? 100 : a.level);
 const rankHas = (a, p) => isFull(a) || !!rankOf(a.level)?.perms.includes(p);
 const mine = (a, x) => x.owner === a.u;
 const staffOn = (a, t) => rankHas(a, 'allTickets') || (rankHas(a, 'tickets') && level(a) >= t.toLevel);
+const approved = r => r.review === 'approved';
+const authorLevel = (db, r) => { const x = findAccount(db, r.owner); return x ? level(x) : 0; };
+// التحقق: الـ Chief، أو أي رتبة أعلى من صاحب التقرير وعندها "عرض كل التقارير"
+const canReview = (db, a, r) => !!r.review && (isFull(a) || (!mine(a, r) && has(a, 'viewAll') && level(a) > authorLevel(db, r)));
 const rules = {
   seeReport: (a, r) => mine(a, r) || has(a, 'viewAll') || r.featured === true,
-  editReport: (a, r) => mine(a, r) || has(a, 'editAll'),
-  delReport: (a, r) => mine(a, r) || has(a, 'deleteAll'),
+  editReport: (a, r) => (mine(a, r) && !approved(r)) || has(a, 'editAll'),
+  delReport: (a, r) => (mine(a, r) && !approved(r)) || has(a, 'deleteAll'),
   seeCase: (a, c) => mine(a, c) || c.personId === a.u || has(a, 'viewAll'),
   editCase: (a, c) => mine(a, c) || c.personId === a.u || has(a, 'editAll'),
   delCase: (a, c) => mine(a, c) || c.personId === a.u || has(a, 'deleteAll'),
@@ -216,6 +220,7 @@ function view(db, a) {
     members: db.accounts.filter(x => x.active && x.level > 0).sort((x, y) => y.level - x.level)
       .map(x => ({ id: x.u, username: x.u, name: x.name, level: x.level, rank: rankTitle(x.level), avatar: x.avatar || '' })),
     reports: live(db.reports).filter(r => rules.seeReport(a, r)).map(r => ({ ...r,
+      ownerName: r.ownerName || findAccount(db, r.owner)?.name || r.owner, canReview: canReview(db, a, r),
       detailsImgs: images(r.detailsImgs), resultImgs: images(r.resultImgs),
       canEdit: rules.editReport(a, r), canDelete: rules.delReport(a, r) })),
     cases: live(db.cases).filter(c => rules.seeCase(a, c))
@@ -253,10 +258,22 @@ async function apply(db, a, act, target, body) {
     };
     need(d.investigator && d.type && d.details && d.result, 'missing');
     let item;
-    if (op === 'edit') Object.assign(item = find('reports', 'editReport'), d, { updatedAt: nowIso() });
-    else db.reports.push(item = { id: newId(), no: nextNo(db), owner: a.u, rank: rankTitle(a.level), date: nowIso(), featured: !!body.featured && has(a, 'publish'), ...d });
+    if (op === 'edit') {
+      Object.assign(item = find('reports', 'editReport'), d, { updatedAt: nowIso() });
+      // أي تعديل (غير تعديل الـ Chief) يرجع التقرير للتحقق
+      if (item.review && !isFull(a)) { item.review = 'pending'; delete item.reviewedBy; delete item.reviewedAt; }
+    }
+    else db.reports.push(item = { id: newId(), no: nextNo(db), owner: a.u, ownerName: a.name, ...(isFull(a) ? {} : { review: 'pending' }), rank: rankTitle(a.level), date: nowIso(), featured: !!body.featured && has(a, 'publish'), ...d });
     log(act, d.type);
     return { changed: ['reports'], out: { id: item.id } };
+  }
+
+  if (act === 'report.review') {
+    const r = db.reports.find(x => x.id === target && !x.deletedAt);
+    need(r && canReview(db, a, r) && ['approved', 'rejected'].includes(body.decision));
+    Object.assign(r, { review: body.decision, reviewedBy: a.name, reviewedRank: rankTitle(a.level), reviewedAt: nowIso(), reviewNote: clip(body.note, 500) });
+    log('report.' + body.decision, r.no);
+    return { changed: ['reports'], out: { id: r.id } };
   }
 
   if (act === 'report.feature') {
@@ -308,6 +325,14 @@ async function apply(db, a, act, target, body) {
     return { changed: ['tickets'], out: { id: t.id } };
   }
 
+  if (act === 'ticket.delete') {
+    const t = db.tickets.find(x => x.id === target);
+    need(t && staffOn(a, t));
+    db.tickets = db.tickets.filter(x => x !== t);
+    log(act, t.code);
+    return { changed: ['tickets'], removed: t };
+  }
+
   if (act === 'ticket.reply' || act === 'ticket.status') {
     const t = db.tickets.find(x => x.id === target);
     need(t && rules.seeTicket(a, t));
@@ -325,7 +350,7 @@ async function apply(db, a, act, target, body) {
       t.logs.push({ time, actor: a.name, action: names[body.status], note: '' });
       log('ticket.' + body.status, t.code);
     }
-    return { changed: ['tickets'] };
+    return { changed: ['tickets'], out: { ok: true } };
   }
 
   // ===== صاحب الموقع و Chief of Police =====
@@ -410,8 +435,9 @@ async function apply(db, a, act, target, body) {
 let queue = Promise.resolve();
 async function handle(fn, args, ip) {
   if (fn === 'db_logout') { await drop(`?key=eq.${await sessionKey(args.tok)}`); return { ok: true }; }
-  const version = String((await readKey('hs2_version'))?.[0] || '');
   const db = await readAll();
+  if (fn === 'db_version' || fn === 'db_bootstrap') { await auth(db, args.tok); await syncTickets(db); }
+  const version = String((await readKey('hs2_version'))?.[0] || '');
   if (fn === 'db_login') {
     const a = await passwordLogin(db, clip(args.p_user, 30), String(args.p_pass || '').slice(0, 200), ip);
     return { token: await newSession(a, 'p') };
@@ -426,7 +452,7 @@ async function handle(fn, args, ip) {
   if (fn === 'db_bootstrap') return { v: version, ...view(db, a) };
   need(fn === 'db_action', 'missing');
   if (args.act === 'report.send') return sendReport(db, a, String(args.target || ''), args.body || {});
-  const { changed, out } = await apply(db, a, args.act, decodeURIComponent(args.target || ''), args.body || {});
+  const { changed, out, removed } = await apply(db, a, args.act, decodeURIComponent(args.target || ''), args.body || {});
   for (const name of [...changed, 'audit']) {
     if (name === 'reports') {
       const item = db.reports.find(r => r.id === (out?.id || decodeURIComponent(args.target || '')));
@@ -436,7 +462,27 @@ async function handle(fn, args, ip) {
   await touch();
   // البوت: فشله ما يلغي الحفظ
   try {
-    if (args.act === 'ticket.create') await openTicket(db.tickets.find(t => t.id === out.id), db.accounts);
+    const id = decodeURIComponent(args.target || '');
+    const t = db.tickets.find(x => x.id === (out?.id || id));
+    if (args.act === 'ticket.create') await openTicket(t, db.accounts);
+    if (args.act === 'ticket.reply') {
+      const channel = await findChannel(t);
+      if (channel) await discord(`/channels/${channel}/messages`, {
+        content: `**${a.name}** (${rankTitle(a.level)}): ${clip(args.body.text, 5000)}`.slice(0, 2000), allowed_mentions: { parse: [] } });
+    }
+    if (args.act === 'ticket.status' && t.status === 'closed') {
+      await pullMessages(t, db.accounts).catch(() => {}); // نحفظ المحادثة قبل حذف الروم
+      await deleteRoom(t);
+    }
+    if (args.act === 'ticket.status' && t.status === 'open' && !(await findChannel(t))) await openTicket(t, db.accounts);
+    if (removed) await deleteRoom(removed);
+    if (args.act.startsWith('ticket.') && !removed) await put(KEYS.tickets, db.tickets);
+    if (args.act === 'report.review') {
+      const r = db.reports.find(x => x.id === id);
+      await discord(`/channels/${await reportsChannel()}/messages`, {
+        content: `${r.review === 'approved' ? '✅ تم اعتماد' : '❌ تم رفض'} التقرير **${r.no}** بواسطة ${r.reviewedBy} (${r.reviewedRank})` +
+          (r.reviewNote ? `\nالملاحظة: ${r.reviewNote}` : ''), allowed_mentions: { parse: [] } });
+    }
   } catch (e) { return { ...out, botError: `errBot|${e.message}` }; }
   return out || { ok: true };
 }
@@ -475,6 +521,7 @@ async function openTicket(t, accounts) {
     parent_id: env('TICKET_CATEGORY_ID') || undefined,
     permission_overwrites: overwrites
   });
+  t.channelId = channel.id;
   const role = rankOf(t.toLevel)?.roleId;
   const head = `${role ? `<@&${role}>` : ''}\n**${t.code} | ${t.subject}**\nمن: ${t.ownerName} • الأولوية: ${t.priority}\n\n`;
   await discord(`/channels/${channel.id}/messages`, {
@@ -484,6 +531,50 @@ async function openTicket(t, accounts) {
 }
 
 // روم التقارير: يفتحه البوت أول مرة، ويشوفه اللي عنده "عرض كل التقارير"
+// رسائل الديسكورد تنقرأ وتنضاف للتذكرة في الموقع
+async function findChannel(t) {
+  if (t.channelId) return t.channelId;
+  const all = await discord(`/guilds/${DISCORD.guildId}/channels`);
+  const hit = all.find(c => c.name === String(t.code).toLowerCase());
+  return hit ? (t.channelId = hit.id) : '';
+}
+
+async function pullMessages(t, accounts) {
+  const channel = await findChannel(t);
+  if (!channel) return false;
+  const list = await discord(`/channels/${channel}/messages?limit=100${t.lastMsg ? `&after=${t.lastMsg}` : ''}`);
+  let changed = false;
+  for (const m of [...list].sort((x, y) => (BigInt(x.id) < BigInt(y.id) ? -1 : 1))) {
+    t.lastMsg = m.id;
+    if (m.author?.bot || t.messages.some(x => x.discordMsg === m.id)) continue;
+    const acc = accounts.find(x => x.discordId === m.author.id);
+    const text = [m.content, ...(m.attachments || []).map(f => f.url)].filter(Boolean).join('\n') ||
+      '[رسالة بدون نص: فعّل Message Content Intent للبوت]';
+    t.messages.push({ sender: acc?.name || m.author.global_name || m.author.username, isAdmin: acc ? rankHas(acc, 'tickets') : false,
+      time: m.timestamp, text: clip(text, 5000), discordMsg: m.id });
+    changed = true;
+  }
+  return changed;
+}
+
+// مرة كل 15 ثانية بالكثير، وما يصير إلا والموقع مفتوح
+async function syncTickets(db) {
+  const last = (await readKey('hs2_sync'))?.[0] || 0;
+  if (!env('DISCORD_BOT_TOKEN') || Date.now() - last < 15000) return;
+  await put('hs2_sync', [Date.now()]);
+  let changed = false;
+  for (const t of db.tickets.filter(x => x.status !== 'closed'))
+    changed = await pullMessages(t, db.accounts).catch(() => false) || changed;
+  if (changed) { await put(KEYS.tickets, db.tickets); await touch(); }
+}
+
+async function deleteRoom(t) {
+  const channel = await findChannel(t);
+  if (channel) await discord(`/channels/${channel}`, undefined, 'DELETE').catch(e => { if (!e.message.startsWith('Discord 404')) throw e; });
+  delete t.channelId;
+  delete t.lastMsg;
+}
+
 async function reportsChannel() {
   const fixed = env('REPORTS_CHANNEL_ID') || (await readKey('hs2_reports_channel'))?.[0];
   if (fixed) return fixed;

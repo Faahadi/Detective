@@ -144,6 +144,7 @@ function ticketsPage() {
           </div>
           <div class="header-actions">
             ${ticketStatusBadge(selected.status)}
+            ${selected.canManage ? `<button type="button" class="btn btn-danger btn-xs" id="tkDeleteBtn">حذف التذكرة والروم</button>` : ''}
             ${selected.status !== 'closed'
               ? `${selected.canManage ? `<button type="button" class="btn btn-outline btn-xs" id="tkReviewBtn">${t('ticketStatusReview')}</button>` : ''}
                  ${selected.canClose ? `<button type="button" class="btn btn-danger btn-xs" id="tkCloseBtn"><i class="fa-solid fa-lock"></i> ${t('ticketClose')}</button>` : ''}`
@@ -267,6 +268,13 @@ function bindTickets() {
   if ($('#tkCloseBtn')) $('#tkCloseBtn').onclick = () => updateTkStatus('closed');
   if ($('#tkReopenBtn')) $('#tkReopenBtn').onclick = () => updateTkStatus('open');
   if ($('#tkReviewBtn')) $('#tkReviewBtn').onclick = () => updateTkStatus('review');
+
+  if ($('#tkDeleteBtn')) $('#tkDeleteBtn').onclick = async () => {
+    if (confirm('تحذف التذكرة وروم الديسكورد؟') && await act('DELETE', '/api/tickets/' + selectedTicketId, null, 'toastDeleted')) {
+      selectedTicketId = null;
+      route();
+    }
+  };
 
   const logSearch = $('#tkLogsSearch');
   if (logSearch) {
