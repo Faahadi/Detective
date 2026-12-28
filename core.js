@@ -44,9 +44,9 @@ const setToken = v => {
 function request(method, url, body) {
   if (url === '/auth/logout') return rpc('db_logout', { tok: token }).then(() => setToken(''));
   const [, , group, id = '', sub] = url.split('/');
-  const kind = { reports: 'report', cases: 'case', tickets: 'ticket', accounts: 'account', trash: 'trash', ranks: 'rank' }[group];
+  const kind = { reports: 'report', cases: 'case', tickets: 'ticket', accounts: 'account', trash: 'trash', ranks: 'rank', roles: 'xrole' }[group];
   const op = sub || (method === 'DELETE' ? 'delete' : method === 'PUT' ? 'edit'
-    : group === 'accounts' || group === 'ranks' ? 'save' : group === 'trash' ? 'restore' : 'create');
+    : ['accounts', 'ranks', 'roles'].includes(group) ? 'save' : group === 'trash' ? 'restore' : 'create');
   return rpc('db_action', { tok: token, act: `${kind}.${op}`, target: decodeURIComponent(id), body: body || {} });
 }
 
@@ -104,7 +104,8 @@ function renderChrome(activePage) {
       railLink('new', 'fa-file-circle-plus', t('navNewReport')) +
       railLink('tickets', 'fa-ticket', t('navTickets')) +
       railLink('hierarchy', 'fa-sitemap', t('navHierarchy')) + adminLink
-    : sector ? railLink(sector, DEPTS[sector].icon, DEPTS[sector].title) + adminLink : '');
+    : sector ? (DEPTS[sector] ? railLink(sector, DEPTS[sector].icon, DEPTS[sector].title) : '') +
+      railLink('tickets', 'fa-ticket', t('navTickets')) + adminLink : '');
 
   $('#railBottomGroup').innerHTML = m
     ? `<button type="button" class="rail-btn rail-logout" id="railLogoutBtn">

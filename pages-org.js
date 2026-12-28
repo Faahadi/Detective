@@ -54,6 +54,77 @@ const RANK_PERMS = [...PERM_LIST, 'tickets', 'allTickets'];
 const rankPerms = l => DB.ranks.find(r => r.level === l)?.perms.filter(p => PERM_LIST.includes(p)) || [];
 const lowest = () => DB.ranks[DB.ranks.length - 1]?.level || 0;
 let editingRank = null;
+let editingX = '';
+const SECTOR_NAMES = { detective: 'مكتب التحقيقات', ia: 'الشؤون الداخلية', academy: 'الأكاديمية', lspd: 'LSPD' };
+const sectorBoxes = selected => `<div class="form-group"><label>الأقسام اللي تشوفها</label>
+  ${Object.entries(SECTOR_NAMES).map(([k, v]) => `<label class="perm"><input type="checkbox" name="sectors" value="${k}" ${selected.includes(k) ? 'checked' : ''}> ${v}</label>`).join('')}</div>`;
+// قائمة رتب الديسكورد: تختار منها بدل ما تنسخ الآيدي
+const rolePicker = () => `<div class="form-group"><label>اختر من رتب الديسكورد</label><select class="discordPick" dir="ltr"><option value="">—</option></select></div>`;
+
+function xrolesPanel() {
+  const x = (DB.xroles || []).find(r => r.id === editingX);
+  const list = (DB.xroles || []).map(r => row(
+    `<span dir="ltr">${esc(r.title)}</span>`,
+    r.sectors.map(s => SECTOR_NAMES[s]).join(' • ') + (r.tickets ? ' • يستلم تذاكر' : ''),
+    `<button type="button" class="btn btn-outline btn-xs" data-editx="${esc(r.id)}">${t('edit')}</button>
+     <button type="button" class="btn btn-danger btn-xs" data-delx="${esc(r.id)}">${t('del')}</button>`
+  )).join('');
+  return `
+  <div class="workspace-grid" style="margin-bottom:20px;">
+    <div class="panel-card">
+      <div class="panel-header"><h3>${x ? 'تعديل رتبة قسم' : 'إضافة رتبة قسم'}</h3></div>
+      <form id="xf" class="styled-form" autocomplete="off">
+        ${rolePicker()}
+        <div class="form-group"><label>${t('rankTitleLabel')}</label><input type="text" name="title" dir="ltr" required value="${esc(x?.title || '')}" /></div>
+        <div class="form-group"><label>${t('rankRole')}</label><input type="text" name="roleId" dir="ltr" inputmode="numeric" required value="${esc(x?.id || '')}" /></div>
+        ${sectorBoxes(x?.sectors || [])}
+        <label class="perm"><input type="checkbox" name="tickets" ${x?.tickets ? 'checked' : ''}> يستلم تذاكر (تطلع في قائمة المستلمين)</label>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">${t('save')}</button>
+          ${x ? `<button type="button" class="btn btn-outline" id="cancelX">${t('cancel')}</button>` : ''}
+        </div>
+      </form>
+    </div>
+    <div class="panel-card">
+      <div class="panel-header"><h3>رتب الأقسام</h3><span class="panel-tag">${(DB.xroles || []).length}</span></div>
+      <div class="tk-log-list">${list}</div>
+    </div>
+  </div>`;
+}
+
+let discordRoles = null;
+async function bindRolePickers() {
+  const picks = document.querySelectorAll('.discordPick');
+  if (!picks.length) return;
+  try { discordRoles ||= (await rpc('db_action', { tok: token, act: 'discord.roles' })).roles || []; } catch { return; }
+  picks.forEach(sel => {
+    sel.innerHTML = '<option value="">—</option>' + discordRoles.map(r => `<option value="${esc(r.id)}">${esc(r.title)}</option>`).join('');
+    sel.onchange = () => {
+      const r = discordRoles.find(x => x.id === sel.value);
+      if (!r) return;
+      const form = sel.closest('form');
+      form.elements.roleId.value = r.id;
+      if (!form.elements.title.value) form.elements.title.value = r.title;
+    };
+  });
+}
+
+function bindXroles() {
+  const form = $('#xf');
+  if (form) form.onsubmit = async e => {
+    e.preventDefault();
+    const f = new FormData(form);
+    const url = '/api/roles' + (editingX ? '/' + editingX : '');
+    if (await act('POST', url, { ...Object.fromEntries(f), sectors: f.getAll('sectors'), tickets: f.has('tickets') })) { editingX = ''; route(); }
+  };
+  if ($('#cancelX')) $('#cancelX').onclick = () => { editingX = ''; route(); };
+  document.querySelectorAll('[data-editx]').forEach(b => { b.onclick = () => { editingX = b.dataset.editx; route(); }; });
+  document.querySelectorAll('[data-delx]').forEach(b => {
+    b.onclick = async () => {
+      if (confirm(t('confirmDelRank')) && await act('DELETE', '/api/roles/' + b.dataset.delx, null, 'toastDeleted')) { editingX = ''; route(); }
+    };
+  });
+}
 let editingAccount = '';
 
 function accountsPanel() {
@@ -123,8 +194,10 @@ function ranksPanel() {
         ${rk ? '' : `<div class="form-group"><label>${t('rankBelow')}</label>
           <select name="below" dir="ltr">${DB.ranks.map(r => `<option value="${r.level}" ${r.level === lowest() ? 'selected' : ''}>${esc(r.title)}</option>`).join('')}</select></div>`}
         ${rk?.full ? `<p class="tk-log-meta">${t('rankFull')}</p>` : `
+        ${rolePicker()}
         <div class="form-group"><label>${t('rankRole')}</label>
           <input type="text" name="roleId" dir="ltr" inputmode="numeric" value="${esc(rk?.roleId || '')}" /></div>
+        ${sectorBoxes(rk ? rk.sectors || ['detective'] : ['detective'])}
         <div class="form-group"><label>${t('permsTitle')}</label>
           ${RANK_PERMS.map(p => `<label class="perm"><input type="checkbox" name="perms" value="${p}" ${rk?.perms.includes(p) ? 'checked' : ''}> ${t('perm_' + p)}</label>`).join('')}
         </div>`}
@@ -147,7 +220,7 @@ function bindRanks() {
     e.preventDefault();
     const f = new FormData(form);
     const url = '/api/ranks' + (editingRank === null ? '' : '/' + editingRank);
-    if (await act('POST', url, { ...Object.fromEntries(f), perms: f.getAll('perms') })) { editingRank = null; route(); }
+    if (await act('POST', url, { ...Object.fromEntries(f), perms: f.getAll('perms'), sectors: f.getAll('sectors') })) { editingRank = null; route(); }
   };
   if ($('#cancelRank')) $('#cancelRank').onclick = () => { editingRank = null; route(); };
   document.querySelectorAll('[data-editrank]').forEach(b => {
@@ -187,7 +260,7 @@ function admin() {
     ${stat('fa-ticket', t('navTickets'), DB.tickets.length)}
     ${stat('fa-users', t('statAccount'), DB.members.length)}
   </div>
-  ${can('manage') ? ranksPanel() + accountsPanel() : ''}
+  ${can('manage') ? ranksPanel() + xrolesPanel() + accountsPanel() : ''}
   <div class="panel-card">
     <div class="panel-header"><h3><i class="fa-solid fa-clock-rotate-left"></i> ${t('auditTitle')}</h3></div>
     <div class="tk-log-list tk-thread">${logs || emptyBox('fa-clock-rotate-left', 'noTicketLogs')}</div>
@@ -201,6 +274,8 @@ function admin() {
 
 function bindAdmin() {
   bindRanks();
+  bindXroles();
+  bindRolePickers();
   const form = $('#uf');
   if (form) {
     $('#accLevel').onchange = e => form.querySelectorAll('[name=perms]').forEach(c => {

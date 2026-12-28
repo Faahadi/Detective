@@ -9,8 +9,11 @@ function bindDeleteButtons() {
 }
 
 // ---------- الأقسام الثلاثة ----------
-const SECTORS = { detective: { title: 'مكتب التحقيقات', icon: 'fa-magnifying-glass' }, ...DEPTS };
-const mySectors = () => !me() ? [] : Object.keys(SECTORS).filter(s => s === 'detective' ? !me().deptOnly : deptRoles(s).length);
+const SECTORS = { detective: { title: 'مكتب التحقيقات', icon: 'fa-magnifying-glass' }, ...DEPTS,
+  lspd: { title: 'LSPD', icon: 'fa-building-shield' } };
+const mySectors = () => (me()?.sectors || []).filter(s => SECTORS[s]);
+// أول صفحة لكل قسم
+const sectorHome = s => s === 'detective' ? 'home' : s === 'lspd' ? 'tickets' : s;
 const currentSector = () => {
   const list = mySectors(), saved = sessionStorage.getItem('db_sector');
   return list.includes(saved) ? saved : list.length === 1 ? list[0] : '';
@@ -30,7 +33,7 @@ function bindSectors() {
     b.onclick = () => {
       const s = b.dataset.sector;
       sessionStorage.setItem('db_sector', s);
-      location.hash = s === 'detective' ? '#home' : '#' + s;
+      location.hash = '#' + sectorHome(s);
     };
   });
 }
@@ -49,11 +52,12 @@ function route(keepScroll) {
     // اللي عنده أكثر من قسم يختار أول، واللي عنده قسم واحد يدخله على طول
     if (page === 'home' && list.length > 1 && !currentSector()) page = 'sectors';
     if (page === 'sectors' && list.length < 2) page = 'home';
-    if (me().deptOnly && page !== 'sectors' && !list.includes(page)) page = currentSector() || list[0];
-    if (page === 'home' && currentSector() && currentSector() !== 'detective') page = currentSector();
-    // فتح صفحة من قسم ثاني يحولك له
-    const sector = list.includes(page) ? page : ['sectors', 'admin', 'login'].includes(page) ? '' : 'detective';
-    if (list.includes(sector)) sessionStorage.setItem('db_sector', sector);
+    if (page === 'home' && currentSector()) page = sectorHome(currentSector());
+    // التذاكر والإدارة مشتركة بين الأقسام
+    const shared = ['sectors', 'tickets', 'admin', 'login'].includes(page);
+    const sector = shared ? currentSector() || (['tickets', 'admin'].includes(page) ? list[0] : '') : list.includes(page) ? page : 'detective';
+    if (!shared && !list.includes(sector)) page = list.length > 1 ? 'sectors' : sectorHome(list[0]);
+    else if (sector) sessionStorage.setItem('db_sector', sector);
     if (page === 'sectors') sessionStorage.removeItem('db_sector');
   } else sessionStorage.removeItem('db_sector');
 
@@ -68,8 +72,8 @@ function route(keepScroll) {
     hierarchy: hierarchyPage,
     admin,
     sectors: sectorsPage,
-    ia: () => deptRoles('ia').length ? callupPage('ia') : home(),
-    academy: () => deptRoles('academy').length ? callupPage('academy') : home(),
+    ia: () => callupPage('ia'),
+    academy: () => callupPage('academy'),
     new: () => reportForm(),
     newHome: () => can('publish') ? reportForm(null, true) : home(),
     edit: () => {

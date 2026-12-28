@@ -19,7 +19,7 @@ function ticketsPage() {
   const adminMode = can('logs');
   if (!adminMode && activeTicketsTab === 'logs') activeTicketsTab = 'list';
 
-  const recipients = DB.ranks.filter(r => r.perms.includes('tickets')).reverse();
+  const recipients = DB.recipients || [];
   const allTickets = load('db_tickets');
   // السيرفر يرسل فقط التذاكر المسموح لك تشوفها
   const visibleTickets = allTickets;
@@ -76,8 +76,8 @@ function ticketsPage() {
         <form id="ticketForm" class="styled-form">
           <div class="form-group">
             <label>${t('ticketTo')}</label>
-            <select name="toLevel" dir="ltr" required>
-              ${recipients.map(r => `<option value="${r.level}">${esc(r.title)}</option>`).join('')}
+            <select name="to" dir="ltr" required>
+              ${recipients.map(r => `<option value="${esc(r.value)}">${esc(r.title)}</option>`).join('')}
             </select>
           </div>
           <div class="form-row-2">
