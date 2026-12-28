@@ -93,17 +93,18 @@ function renderChrome(activePage) {
       <span><i class="fa-solid ${icon}" aria-hidden="true"></i></span><em>${label}</em></a>`;
   };
 
-  const deptLinks = Object.keys(DEPTS).filter(d => deptRoles(d).length).map(d => railLink(d, DEPTS[d].icon, DEPTS[d].title)).join('');
-  $('#railMainGroup').innerHTML = m && m.deptOnly ? deptLinks : m
+  // كل قسم له قائمته
+  const sector = m && activePage !== 'sectors' ? currentSector() : '';
+  const switcher = m && mySectors().length > 1 ? railLink('sectors', 'fa-table-cells-large', 'الأقسام') : '';
+  const adminLink = m && can('logs') ? railLink('admin', 'fa-gear', t('navAdmin')) : '';
+  $('#railMainGroup').innerHTML = !m ? '' : switcher + (sector === 'detective'
     ? railLink('home', 'fa-house', t('navHome')) +
       railLink('profile', 'fa-user-shield', t('navProfile')) +
       railLink('reports', 'fa-file-lines', t('navReports')) +
       railLink('new', 'fa-file-circle-plus', t('navNewReport')) +
       railLink('tickets', 'fa-ticket', t('navTickets')) +
-      railLink('hierarchy', 'fa-sitemap', t('navHierarchy')) +
-      deptLinks +
-      (can('logs') ? railLink('admin', 'fa-gear', t('navAdmin')) : '')
-    : '';
+      railLink('hierarchy', 'fa-sitemap', t('navHierarchy')) + adminLink
+    : sector ? railLink(sector, DEPTS[sector].icon, DEPTS[sector].title) + adminLink : '');
 
   $('#railBottomGroup').innerHTML = m
     ? `<button type="button" class="rail-btn rail-logout" id="railLogoutBtn">
