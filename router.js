@@ -32,6 +32,7 @@ function sectorsPage() {
     </div>
   </div>
   <p><a class="btn btn-outline btn-sm" href="#roster">جدول الشرطة</a> <a class="btn btn-outline btn-sm" href="#tickets">التذاكر</a>
+    ${mySectors().includes('ia') ? '<a class="btn btn-outline btn-sm" href="#leave" onclick="sessionStorage.setItem(\'db_sector\', \'ia\')">طلبات الإجازات</a>' : ''}
     <span class="tk-log-meta">${new Date().toLocaleDateString('ar-SA', { dateStyle: 'full' })}</span></p>
   <h3>الأقسام</h3>
   <div class="cards-grid">${mySectors().map(s => `
@@ -112,7 +113,7 @@ function route(keepScroll) {
     tree: treePage,
     leave: leavePage,
     exam: () => mySectors().includes('academy') ? examPage() : home(),
-    cadet: cadetPage,
+    cadet: () => mySectors().includes('academy') ? cadetPage() : home(),
     roster: rosterPage,
     squad: squadPage,
     sectors: sectorsPage,
