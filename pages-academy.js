@@ -55,29 +55,50 @@ async function bindCadet() {
 // يقرأ الجدول المنسوخ من الشيت
 const parseRoster = text => text.split(/^(?=(?:[TPCU]-\d+|\d{3})\t)/m).map(chunk => {
   const [bn, name, rank, , admin] = chunk.split('\n')[0].split('\t').map(s => s.trim());
-  return name ? { bn, name, rank, admin, discordId: chunk.match(/\b\d{15,22}\b/)?.[0] || '', certs: [] } : null;
+  return name ? { bn, name, rank, admin, points: Number(chunk.split('\n')[1]?.split('\t')[1]?.replace(/,/g, '')) || 0, vp: 0, discordId: chunk.match(/\b\d{15,22}\b/)?.[0] || '', certs: [] } : null;
 }).filter(Boolean);
 
+let rosterEdit = false;
 async function bindRoster() {
   const d = await acApi('roster').catch(() => null), box = $('#acBox');
   if (!d || !box) return;
-  // الـ Commissioner أعلى سلطة، وبعده حسب الرقم العسكري
+  // الـ Commissioner أول، وبعده حسب الكول ساين، وداخل الرتبة حسب النقاط
   const order = r => /^commissioner/i.test(r.rank) ? 0 : ({ T: 1, P: 2, C: 3, U: 4 }[r.bn?.[0]] || 5);
   d.list.sort((x, y) => order(x) - order(y) || String(x.bn).localeCompare(String(y.bn), 'en', { numeric: true }));
-  const profile = r => r.discord
+  const groups = [...new Set(d.list.map(r => r.rank))];
+  const edit = d.boss && rosterEdit;
+  const chip = 'display:inline-block;border:1px solid var(--border-subtle);border-radius:6px;padding:2px 8px;margin:2px;font-size:.8rem';
+  const officer = r => r.discord
     ? `<a href="https://discord.com/users/${esc(r.discordId)}" target="_blank" rel="noopener" style="display:flex;gap:8px;align-items:center;color:inherit;text-decoration:none">
-        ${r.discord.avatar ? `<img src="${esc(r.discord.avatar)}" alt="" style="width:32px;height:32px;border-radius:50%">` : ''}<span>@${esc(r.discord.username)}</span></a>`
-    : `<span class="tk-log-meta">${d.linked && r.discordId ? 'مو بالسيرفر' : '—'}</span>`;
-  box.innerHTML = `<div class="panel-card" style="overflow-x:auto"><table style="width:100%;text-align:center;white-space:nowrap" dir="ltr">
-    <tr>${['BN', 'Name', 'Discord', 'Rank', 'Administrative', ...d.certs].map(h => `<th style="padding:6px">${h}</th>`).join('')}</tr>
-    ${d.list.map((r, i) => `<tr><td>${esc(r.bn)}</td><td>${esc(r.name)}</td><td>${profile(r)}</td><td>${esc(r.rank)}</td><td>${esc(r.admin)}</td>
-      ${d.certs.map(c => `<td><input type="checkbox" data-i="${i}" value="${c}" ${r.certs.includes(c) ? 'checked' : ''} ${d.boss ? '' : 'disabled'}></td>`).join('')}</tr>`).join('')}
-    </table></div>
-    ${d.boss ? `<details class="panel-card styled-form"><summary>استيراد الجدول (الصقه هنا، ويستبدل الموجود)</summary><textarea id="rsText"></textarea><button type="button" class="btn btn-primary btn-sm" id="rsSave">استيراد</button></details>` : ''}`;
-  box.querySelectorAll('td input').forEach(cb => {
-    cb.onchange = () => {
-      const r = d.list[cb.dataset.i];
-      r.certs = cb.checked ? [...r.certs, cb.value] : r.certs.filter(c => c !== cb.value);
+        ${r.discord.avatar ? `<img src="${esc(r.discord.avatar)}" alt="" style="width:28px;height:28px;border-radius:50%">` : ''}<strong>${esc(r.discord.username)}</strong></a>`
+    : '<span class="tk-log-meta">—</span>';
+  const num = (r, k) => edit ? `<input type="number" data-i="${d.list.indexOf(r)}" data-k="${k}" value="${r[k] || 0}" style="width:70px">` : (r[k] || 0).toLocaleString('en-US');
+  const wings = r => edit
+    ? d.certs.map(c => `<label style="${chip}"><input type="checkbox" data-i="${d.list.indexOf(r)}" value="${c}" ${r.certs.includes(c) ? 'checked' : ''}> ${c}</label>`).join('')
+    : r.certs.map(c => `<span style="${chip}">${c}</span>`).join('') || '—';
+  box.innerHTML = `
+    <div class="panel-card" style="overflow-x:auto" dir="ltr">
+      <div class="panel-header"><h3>LOS SANTOS POLICE DEPARTMENT</h3><span class="panel-tag">Total: ${d.list.length}</span></div>
+      <table style="width:100%;text-align:left;white-space:nowrap;border-collapse:collapse">
+        <tr class="tk-log-meta">${['CALLSIGN', 'OFFICER', 'DEPARTMENT', 'POINTS', 'VP', 'WINGS', 'CHARACTER'].map(h => `<th style="padding:10px">${h}</th>`).join('')}</tr>
+        ${groups.map(g => {
+          const list = d.list.filter(r => r.rank === g).sort((x, y) => (y.points || 0) - (x.points || 0));
+          return `<tr style="background:rgba(127,127,127,.12)"><th colspan="7" style="padding:10px;text-align:center">${esc(g).toUpperCase()} <span class="tk-log-meta">· ${list.length} listed</span></th></tr>
+            ${list.map(r => `<tr style="border-bottom:1px solid var(--border-subtle)">${[
+              `<span style="${chip};font-weight:700">${esc(r.bn)}</span>`, officer(r), esc(r.admin || '—'),
+              `<span style="color:#ff6b35">${num(r, 'points')}</span>`, num(r, 'vp'), wings(r), esc(r.name)
+            ].map(c => `<td style="padding:8px 10px">${c}</td>`).join('')}</tr>`).join('')}`;
+        }).join('')}
+      </table>
+    </div>
+    ${d.boss ? `<p><button type="button" class="btn btn-outline btn-sm" id="rsEdit">${edit ? 'إنهاء التعديل' : 'تعديل النقاط والشهادات'}</button></p>
+    <details class="panel-card styled-form"><summary>استيراد الجدول (الصقه هنا، ويستبدل الموجود)</summary><textarea id="rsText"></textarea><button type="button" class="btn btn-primary btn-sm" id="rsSave">استيراد</button></details>` : ''}`;
+  if ($('#rsEdit')) $('#rsEdit').onclick = () => { rosterEdit = !rosterEdit; bindRoster(); };
+  box.querySelectorAll('td input').forEach(i => {
+    i.onchange = () => {
+      const r = d.list[i.dataset.i];
+      if (i.dataset.k) r[i.dataset.k] = Number(i.value) || 0;
+      else r.certs = i.checked ? [...r.certs, i.value] : r.certs.filter(c => c !== i.value);
       acRun('saveRoster', { list: d.list }, () => {});
     };
   });

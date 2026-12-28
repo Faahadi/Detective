@@ -27,14 +27,14 @@ async function drawLeaves() {
       <div class="panel-header"><h3 dir="auto">${esc(l.name)}</h3><span class="tag ${LEAVE_STATUS[l.status][0]}">${LEAVE_STATUS[l.status][1]}${l.ended ? ' • انتهت' : ''}</span></div>
       <p><span dir="ltr">${esc(l.start)} → ${esc(l.end)}</span> • ${esc(l.reason)}</p>
       ${l.reviewedBy ? `<p class="tk-log-meta">${esc(l.reviewedBy)}${l.note ? ' — ' + esc(l.note) : ''}</p>` : ''}
-      ${inAffairs() && l.canReview ? `<div class="form-actions">
+      ${inAffairs() && l.canReview ? `<input type="text" data-note="${l.id}" placeholder="السبب (إجباري للرفض)" style="width:100%;margin:6px 0"><div class="form-actions">
         <button type="button" class="btn btn-primary btn-xs" data-lv="${l.id}" data-dec="approved">قبول</button>
         <button type="button" class="btn btn-danger btn-xs" data-lv="${l.id}" data-dec="rejected">رفض</button></div>` : ''}
     </div>`).join('') || '<div class="empty-state"><span>ما فيه إجازات</span></div>';
   box.querySelectorAll('[data-lv]').forEach(b => {
     b.onclick = async () => {
-      const note = b.dataset.dec === 'rejected' ? prompt('سبب الرفض') : '';
-      if (note === null) return;
+      const note = box.querySelector(`[data-note="${b.dataset.lv}"]`).value.trim();
+      if (b.dataset.dec === 'rejected' && !note) return toast('اكتب سبب الرفض');
       b.disabled = true;
       try {
         const r = await leaveApi('review', { id: b.dataset.lv, decision: b.dataset.dec, note });
@@ -48,7 +48,12 @@ function bindLeave() {
   if ($('#lvf')) $('#lvf').onsubmit = async e => {
     e.preventDefault();
     const form = e.target;
-    try { await leaveApi('request', Object.fromEntries(new FormData(form))); form.reset(); toast('انرسل طلبك'); drawLeaves(); }
+    try {
+      const r = await leaveApi('request', Object.fromEntries(new FormData(form)));
+      form.reset();
+      toast(r.botError ? 'انحفظ، لكن ما وصل للديسكورد: ' + r.botError.split('|').pop() : 'انرسل طلبك');
+      drawLeaves();
+    }
     catch (err) { toast(errText(err.message)); }
   };
   drawLeaves();
