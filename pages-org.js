@@ -50,7 +50,7 @@ const stat = (icon, label, value) => `
 
 const PERM_LIST = ['viewAll', 'assignCases', 'editAll', 'publish', 'logs', 'deleteAll'];
 const rankName = l => DB.ranks.find(r => r.level === l)?.title || t('noRank');
-const RANK_PERMS = [...PERM_LIST, 'tickets', 'allTickets'];
+const RANK_PERMS = [...PERM_LIST, 'tickets', 'allTickets', 'oversee'];
 const rankPerms = l => DB.ranks.find(r => r.level === l)?.perms.filter(p => PERM_LIST.includes(p)) || [];
 const lowest = () => DB.ranks[DB.ranks.length - 1]?.level || 0;
 let editingRank = null;
@@ -322,3 +322,5 @@ Object.assign(I18N.en, { ranksTitle: 'Ranks', rankAdd: 'Add rank', rankEdit: 'Ed
   rankBelow: 'Place below', rankRole: 'Discord role ID', rankFull: 'Full access', confirmDelRank: 'Delete this rank?',
   perm_tickets: 'Handle tickets for own rank and below', perm_allTickets: 'All tickets', badRank: 'Check the rank name and role ID',
   rankExists: 'Name or role ID already used', rankUsed: 'Accounts still hold this rank, move them first' });
+I18N.ar.perm_oversee = 'إشراف على كل الأقسام والسكوادات';
+I18N.en.perm_oversee = 'Oversee all sections and squads';

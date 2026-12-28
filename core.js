@@ -95,7 +95,7 @@ function renderChrome(activePage) {
 
   // كل قسم له قائمته
   const sector = m && activePage !== 'sectors' ? currentSector() : '';
-  const switcher = m && mySectors().length > 1 ? railLink('sectors', 'fa-table-cells-large', 'الأقسام') : '';
+  const switcher = m ? railLink('sectors', 'fa-table-cells-large', 'الرئيسية العامة') : '';
   const adminLink = m && can('logs') ? railLink('admin', 'fa-gear', t('navAdmin')) : '';
   $('#railMainGroup').innerHTML = !m ? '' : switcher + (sector === 'detective'
     ? railLink('home', 'fa-house', t('navHome')) +
@@ -105,7 +105,7 @@ function renderChrome(activePage) {
       railLink('tickets', 'fa-ticket', t('navTickets')) +
       railLink('hierarchy', 'fa-sitemap', t('navHierarchy')) + adminLink
     : sector ? (DEPTS[sector] ? railLink(sector, DEPTS[sector].icon, DEPTS[sector].title) : '') +
-      railLink('tickets', 'fa-ticket', t('navTickets')) + adminLink : '');
+      railLink('tickets', 'fa-ticket', t('navTickets')) + (['lspd', 'ia'].includes(sector) ? railLink('leave', 'fa-calendar-days', 'الإجازات') : '') + railLink('tree', 'fa-sitemap', t('navHierarchy')) + adminLink : '');
 
   $('#railBottomGroup').innerHTML = m
     ? `<button type="button" class="rail-btn rail-logout" id="railLogoutBtn">

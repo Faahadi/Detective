@@ -90,8 +90,8 @@ function route(keepScroll) {
     if (page === 'home' && !currentSector()) page = 'sectors';
     if (page === 'home' && currentSector()) page = sectorHome(currentSector());
     // التذاكر والإدارة مشتركة بين الأقسام
-    const shared = ['sectors', 'tickets', 'admin', 'login', 'tree', 'profile'].includes(page);
-    const sector = shared ? currentSector() || (['tickets', 'admin', 'tree', 'profile'].includes(page) ? list[0] : '') : list.includes(page) ? page : 'detective';
+    const shared = ['sectors', 'tickets', 'admin', 'login', 'tree', 'leave', 'profile'].includes(page);
+    const sector = shared ? currentSector() || (['tickets', 'admin', 'tree', 'leave', 'profile'].includes(page) ? list[0] : '') : list.includes(page) ? page : 'detective';
     if (!shared && !list.includes(sector)) page = 'sectors';
     else if (sector) sessionStorage.setItem('db_sector', sector);
     if (page === 'sectors') sessionStorage.removeItem('db_sector');
@@ -108,6 +108,7 @@ function route(keepScroll) {
     hierarchy: hierarchyPage,
     admin,
     tree: treePage,
+    leave: leavePage,
     squad: squadPage,
     sectors: sectorsPage,
     ia: () => callupPage('ia'),
@@ -131,6 +132,7 @@ function route(keepScroll) {
   if (page === 'admin') bindAdmin();
   if (page === 'sectors') bindSectors();
   if (page === 'tree') bindTree();
+  if (page === 'leave') bindLeave();
   if (page === 'squad') bindSquad();
   if (page === 'ia' || page === 'academy') bindCallup();
   if (['new', 'newHome', 'edit'].includes(page) && $('#rf')) bindReport();
@@ -145,7 +147,7 @@ setInterval(recheckRole, 5 * 60 * 1000);
 // تحديث بالخلفية بدون مقاطعة الكتابة أو مسح نموذج مفتوح
 const busy = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) ||
   [...document.querySelectorAll('#app input, #app textarea')].some(el => el.type !== 'file' && el.value !== el.defaultValue) ||
-  /^#(new|newHome|edit|ia|academy|squad)/.test(location.hash);
+  /^#(new|newHome|edit|ia|academy|squad|leave)/.test(location.hash);
 async function autoSync() {
   if (document.visibilityState !== 'visible' || busy()) return;
   if (await refresh() && !busy()) route(true);
