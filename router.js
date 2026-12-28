@@ -71,6 +71,7 @@ function route(keepScroll) {
     tickets: ticketsPage,
     hierarchy: hierarchyPage,
     admin,
+    squad: squadPage,
     sectors: sectorsPage,
     ia: () => callupPage('ia'),
     academy: () => callupPage('academy'),
@@ -92,6 +93,7 @@ function route(keepScroll) {
   if (page === 'tickets') bindTickets();
   if (page === 'admin') bindAdmin();
   if (page === 'sectors') bindSectors();
+  if (page === 'squad') bindSquad();
   if (page === 'ia' || page === 'academy') bindCallup();
   if (['new', 'newHome', 'edit'].includes(page) && $('#rf')) bindReport();
   bindDeleteButtons();

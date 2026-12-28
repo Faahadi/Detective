@@ -55,7 +55,7 @@ const rankPerms = l => DB.ranks.find(r => r.level === l)?.perms.filter(p => PERM
 const lowest = () => DB.ranks[DB.ranks.length - 1]?.level || 0;
 let editingRank = null;
 let editingX = '';
-const SECTOR_NAMES = { detective: 'مكتب التحقيقات', ia: 'الشؤون الداخلية', academy: 'الأكاديمية', lspd: 'LSPD' };
+const SECTOR_NAMES = { detective: 'مكتب التحقيقات', ia: 'الشؤون الداخلية', academy: 'الأكاديمية', lspd: 'LSPD', squad: 'السكواد' };
 const sectorBoxes = selected => `<div class="form-group"><label>الأقسام اللي تشوفها</label>
   ${Object.entries(SECTOR_NAMES).map(([k, v]) => `<label class="perm"><input type="checkbox" name="sectors" value="${k}" ${selected.includes(k) ? 'checked' : ''}> ${v}</label>`).join('')}</div>`;
 // قائمة رتب الديسكورد: تختار منها بدل ما تنسخ الآيدي
