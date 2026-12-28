@@ -23,7 +23,7 @@ const currentSector = () => {
 function sectorsPage() {
   const m = me();
   return `
-  <div class="panel-card" style="margin-bottom:20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+  <div class="panel-card" style="margin-bottom:20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:32px;border:1px solid #c9a227;background-image:linear-gradient(120deg,rgba(201,162,39,.22),rgba(31,58,138,.28))">
     ${avatar(m)}
     <div>
       <h2 class="page-title" dir="auto">${esc(m.name)}</h2>
@@ -31,6 +31,8 @@ function sectorsPage() {
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${(m.titles?.length ? m.titles : [m.rank]).map(x => `<span class="tag" dir="ltr">${esc(x)}</span>`).join('')}</div>
     </div>
   </div>
+  <p><a class="btn btn-outline btn-sm" href="#roster">جدول الشرطة</a> <a class="btn btn-outline btn-sm" href="#tickets">التذاكر</a>
+    <span class="tk-log-meta">${new Date().toLocaleDateString('ar-SA', { dateStyle: 'full' })}</span></p>
   <h3>الأقسام</h3>
   <div class="cards-grid">${mySectors().map(s => `
     <button type="button" class="panel-card" data-sector="${s}" style="cursor:pointer;text-align:center;font:inherit;color:inherit;padding:40px 16px">
@@ -90,8 +92,8 @@ function route(keepScroll) {
     if (page === 'home' && !currentSector()) page = 'sectors';
     if (page === 'home' && currentSector()) page = sectorHome(currentSector());
     // التذاكر والإدارة مشتركة بين الأقسام
-    const shared = ['sectors', 'tickets', 'admin', 'login', 'tree', 'leave', 'profile'].includes(page);
-    const sector = shared ? currentSector() || (['tickets', 'admin', 'tree', 'leave', 'profile'].includes(page) ? list[0] : '') : list.includes(page) ? page : 'detective';
+    const shared = ['sectors', 'tickets', 'admin', 'login', 'tree', 'leave', 'exam', 'cadet', 'roster', 'profile'].includes(page);
+    const sector = shared ? currentSector() || (['tickets', 'admin', 'tree', 'leave', 'exam', 'cadet', 'roster', 'profile'].includes(page) ? list[0] : '') : list.includes(page) ? page : 'detective';
     if (!shared && !list.includes(sector)) page = 'sectors';
     else if (sector) sessionStorage.setItem('db_sector', sector);
     if (page === 'sectors') sessionStorage.removeItem('db_sector');
@@ -109,6 +111,9 @@ function route(keepScroll) {
     admin,
     tree: treePage,
     leave: leavePage,
+    exam: () => mySectors().includes('academy') ? examPage() : home(),
+    cadet: cadetPage,
+    roster: rosterPage,
     squad: squadPage,
     sectors: sectorsPage,
     ia: () => callupPage('ia'),
@@ -133,6 +138,9 @@ function route(keepScroll) {
   if (page === 'sectors') bindSectors();
   if (page === 'tree') bindTree();
   if (page === 'leave') bindLeave();
+  if (page === 'exam') bindExam();
+  if (page === 'cadet') bindCadet();
+  if (page === 'roster') bindRoster();
   if (page === 'squad') bindSquad();
   if (page === 'ia' || page === 'academy') bindCallup();
   if (['new', 'newHome', 'edit'].includes(page) && $('#rf')) bindReport();
@@ -147,7 +155,7 @@ setInterval(recheckRole, 5 * 60 * 1000);
 // تحديث بالخلفية بدون مقاطعة الكتابة أو مسح نموذج مفتوح
 const busy = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) ||
   [...document.querySelectorAll('#app input, #app textarea')].some(el => el.type !== 'file' && el.value !== el.defaultValue) ||
-  /^#(new|newHome|edit|ia|academy|squad|leave)/.test(location.hash);
+  /^#(new|newHome|edit|ia|academy|squad|leave|exam|cadet|roster)/.test(location.hash);
 async function autoSync() {
   if (document.visibilityState !== 'visible' || busy()) return;
   if (await refresh() && !busy()) route(true);

@@ -1,0 +1,83 @@
+// ---------- الاختبار، تحديات الكاديت، جدول الشرطة ----------
+const acApi = (op, body) => rpc('db_action', { tok: token, act: 'academy.' + op, body });
+const acRun = async (op, body, then) => { try { await acApi(op, body); toast('تم'); then(); } catch (e) { toast(errText(e.message)); } };
+const acShell = title => `<div class="page-header"><div><h2 class="page-title">${title}</h2></div></div><div id="acBox"></div>`;
+const examPage = () => acShell('اختبار المتقدم');
+const cadetPage = () => acShell('Cadet Challenge');
+const rosterPage = () => acShell('جدول الشرطة');
+
+async function bindExam() {
+  const d = await acApi('exam').catch(() => null), box = $('#acBox');
+  if (!d || !box) return;
+  const lines = d.text.split('\n').filter(x => x.trim()).map(x => ({ x, max: Number(x.match(/\((0\.5|1|2)\)/)?.[1] || 0) }));
+  const total = lines.reduce((s, l) => s + l.max, 0);
+  box.innerHTML = `
+    <form id="exf" class="panel-card styled-form">
+      <div class="form-group"><label>اسم المتقدم</label><input type="text" name="name" required></div>
+      ${lines.map(l => l.max ? `<label class="tk-log-row"><span>${esc(l.x)}</span>
+        <select class="exs" style="width:80px">${[0, l.max / 2, l.max].map(v => `<option>${v}</option>`).join('')}</select></label>`
+        : `<p class="tk-log-meta">${esc(l.x)}</p>`).join('') || '<p>الصق الأسئلة تحت واحفظها أول</p>'}
+      <h3>المجموع: <span id="exSum">0</span> / ${total}</h3>
+      <button type="submit" class="btn btn-primary">حفظ النتيجة</button>
+    </form>
+    <div class="panel-card"><h3>النتائج</h3>${d.results.map(r => `<div class="tk-log-row"><span>${esc(r.name)} — ${r.score}/${r.total}</span><span class="tk-log-meta">${esc(r.by)} • ${fmt(r.time)}</span></div>`).join('')}</div>
+    <details class="panel-card styled-form"><summary>تعديل الأسئلة (سطر لكل سؤال، والدرجة بين قوسين مثل (1) )</summary>
+      <textarea id="exText" style="min-height:260px">${esc(d.text)}</textarea>
+      <button type="button" class="btn btn-outline" id="exSave">حفظ الأسئلة</button></details>`;
+  const sum = () => [...box.querySelectorAll('.exs')].reduce((s, e) => s + Number(e.value), 0);
+  box.querySelectorAll('.exs').forEach(e => { e.onchange = () => { $('#exSum').textContent = sum(); }; });
+  $('#exf').onsubmit = e => { e.preventDefault(); acRun('grade', { name: e.target.elements.name.value, score: sum(), total }, route); };
+  $('#exSave').onclick = () => acRun('saveExam', { text: $('#exText').value }, route);
+}
+
+const GOALS = [['hours', 'ساعات الأسبوع', 15], ['mdt', 'تقارير MDT (الدليل صورة في التكت)', 5], ['dispatch', 'نيابة الدسباتش', 2], ['negotiation', 'تفاوض بحالة', 1]];
+async function bindCadet() {
+  const d = await acApi('cadets').catch(() => null), box = $('#acBox');
+  if (!d || !box) return;
+  const weekAgo = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+  const card = c => `<div class="panel-card" data-cadet="${esc(c.discordId)}"><h3>${esc(c.name || c.discordId)}</h3>
+    ${GOALS.map(([k, label, goal]) => `<div class="tk-log-row"><span>${label}</span><span>${d.staff ? `<input type="number" min="0" data-field="${k}" value="${c[k]}" style="width:70px">` : c[k]} / ${goal}</span></div>`).join('')}
+    <div class="tk-log-row"><span>تقييم المدربين</span><span>${c.evals.filter(e => e.date >= weekAgo).length} / 3</span></div>
+    ${c.evals.map(e => `<p class="tk-log-meta">${esc(e.date)} • ${esc(e.by)} ${esc(e.note)}</p>`).join('')}
+    ${d.staff ? '<button type="button" class="btn btn-primary btn-xs" data-eval>إضافة تقييم اليوم</button>' : ''}</div>`;
+  box.innerHTML = `<p><a class="btn btn-outline btn-sm" href="#tickets">فتح تكت للتحديات</a></p>
+    ${d.staff ? `<form id="cdf" class="panel-card styled-form"><div class="form-row-2"><input type="text" name="name" placeholder="اسم الكاديت" required><input type="text" name="discordId" placeholder="Discord ID" required></div><button class="btn btn-primary btn-sm">إضافة كاديت</button></form>` : ''}
+    <div class="cards-grid">${d.list.map(card).join('') || '<p>ما فيه بيانات للحين</p>'}</div>`;
+  if ($('#cdf')) $('#cdf').onsubmit = e => { e.preventDefault(); acRun('mark', Object.fromEntries(new FormData(e.target)), route); };
+  box.querySelectorAll('[data-cadet]').forEach(el => {
+    const discordId = el.dataset.cadet;
+    el.querySelectorAll('[data-field]').forEach(i => { i.onchange = () => acRun('mark', { discordId, field: i.dataset.field, value: i.value }, () => {}); });
+    const b = el.querySelector('[data-eval]');
+    if (b) b.onclick = () => { const note = prompt('ملاحظة التقييم'); if (note !== null) acRun('mark', { discordId, field: 'eval', note }, route); };
+  });
+}
+
+// يقرأ الجدول المنسوخ من الشيت
+const parseRoster = text => text.split(/^(?=(?:[TPCU]-\d+|\d{3})\t)/m).map(chunk => {
+  const [bn, name, rank, , admin] = chunk.split('\n')[0].split('\t').map(s => s.trim());
+  return name ? { bn, name, rank, admin, discordId: chunk.match(/\b\d{15,22}\b/)?.[0] || '', certs: [] } : null;
+}).filter(Boolean);
+
+async function bindRoster() {
+  const d = await acApi('roster').catch(() => null), box = $('#acBox');
+  if (!d || !box) return;
+  box.innerHTML = `<div class="panel-card" style="overflow-x:auto"><table style="width:100%;text-align:center;white-space:nowrap" dir="ltr">
+    <tr>${['BN', 'Name', 'Rank', 'Administrative', ...d.certs].map(h => `<th style="padding:6px">${h}</th>`).join('')}</tr>
+    ${d.list.map((r, i) => `<tr><td>${esc(r.bn)}</td><td>${esc(r.name)}</td><td>${esc(r.rank)}</td><td>${esc(r.admin)}</td>
+      ${d.certs.map(c => `<td><input type="checkbox" data-i="${i}" value="${c}" ${r.certs.includes(c) ? 'checked' : ''} ${d.boss ? '' : 'disabled'}></td>`).join('')}</tr>`).join('')}
+    </table></div>
+    ${d.boss ? `<details class="panel-card styled-form"><summary>استيراد الجدول (الصقه هنا، ويستبدل الموجود)</summary><textarea id="rsText"></textarea><button type="button" class="btn btn-primary btn-sm" id="rsSave">استيراد</button></details>` : ''}`;
+  box.querySelectorAll('td input').forEach(cb => {
+    cb.onchange = () => {
+      const r = d.list[cb.dataset.i];
+      r.certs = cb.checked ? [...r.certs, cb.value] : r.certs.filter(c => c !== cb.value);
+      acRun('saveRoster', { list: d.list }, () => {});
+    };
+  });
+  if ($('#rsSave')) $('#rsSave').onclick = () => {
+    const list = parseRoster($('#rsText').value);
+    if (!list.length) return toast('ما قدرت أقرأ الجدول');
+    list.forEach(r => { r.certs = d.list.find(o => o.bn === r.bn)?.certs || []; });
+    acRun('saveRoster', { list }, route);
+  };
+}
