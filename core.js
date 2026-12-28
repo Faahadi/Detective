@@ -93,13 +93,15 @@ function renderChrome(activePage) {
       <span><i class="fa-solid ${icon}" aria-hidden="true"></i></span><em>${label}</em></a>`;
   };
 
-  $('#railMainGroup').innerHTML = m
+  const deptLinks = Object.keys(DEPTS).filter(d => deptRoles(d).length).map(d => railLink(d, DEPTS[d].icon, DEPTS[d].title)).join('');
+  $('#railMainGroup').innerHTML = m && m.deptOnly ? deptLinks : m
     ? railLink('home', 'fa-house', t('navHome')) +
       railLink('profile', 'fa-user-shield', t('navProfile')) +
       railLink('reports', 'fa-file-lines', t('navReports')) +
       railLink('new', 'fa-file-circle-plus', t('navNewReport')) +
       railLink('tickets', 'fa-ticket', t('navTickets')) +
       railLink('hierarchy', 'fa-sitemap', t('navHierarchy')) +
+      deptLinks +
       (can('logs') ? railLink('admin', 'fa-gear', t('navAdmin')) : '')
     : '';
 

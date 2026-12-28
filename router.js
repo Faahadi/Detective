@@ -17,6 +17,9 @@ function route(keepScroll) {
   if (!me()) page = 'login';
   else if (p === 'login' || (p === 'admin' && !can('logs'))) page = 'home';
 
+  // عضو الشؤون الداخلية أو الأكاديمية فقط: ما يفتح غير صفحة قسمه
+  if (me()?.deptOnly && !deptRoles(page).length) page = me().callup[0].dept;
+
   renderChrome(page);
 
   const pages = {
@@ -27,6 +30,8 @@ function route(keepScroll) {
     tickets: ticketsPage,
     hierarchy: hierarchyPage,
     admin,
+    ia: () => deptRoles('ia').length ? callupPage('ia') : home(),
+    academy: () => deptRoles('academy').length ? callupPage('academy') : home(),
     new: () => reportForm(),
     newHome: () => can('publish') ? reportForm(null, true) : home(),
     edit: () => {
@@ -44,6 +49,7 @@ function route(keepScroll) {
   if (page === 'reports') bindReportsSearch();
   if (page === 'tickets') bindTickets();
   if (page === 'admin') bindAdmin();
+  if (page === 'ia' || page === 'academy') bindCallup();
   if (['new', 'newHome', 'edit'].includes(page) && $('#rf')) bindReport();
   bindDeleteButtons();
   if (keepScroll !== true) scrollTo(0, 0);
@@ -56,7 +62,7 @@ setInterval(recheckRole, 5 * 60 * 1000);
 // تحديث بالخلفية بدون مقاطعة الكتابة أو مسح نموذج مفتوح
 const busy = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) ||
   [...document.querySelectorAll('#app input, #app textarea')].some(el => el.type !== 'file' && el.value !== el.defaultValue) ||
-  /^#(new|newHome|edit)/.test(location.hash);
+  /^#(new|newHome|edit|ia|academy)/.test(location.hash);
 async function autoSync() {
   if (document.visibilityState !== 'visible' || busy()) return;
   if (await refresh() && !busy()) route(true);
