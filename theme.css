@@ -1,0 +1,24 @@
+/* Glacier Blue — زجاجي */
+:root { --surf:#0d1b35; --surf-deep:#050b18; --surf-rgb:13,32,66; --ov-rgb:185,222,255; --bg-panel:rgba(16,32,62,.55); --bg-panel-solid:#0d1b35;
+  --accent:#1579e6; --accent-bright:#b9deff; --accent-dim:rgba(91,175,249,.16); --accent-rgb:91,175,249; --border-subtle:rgba(185,222,255,.12); --border-strong:rgba(91,175,249,.45);
+  --text-primary:#eaf6ff; --text-secondary:#a9c3e0; --text-muted:#7290b4; --radius-lg:24px; --radius-md:16px; --radius-sm:12px; }
+:root[data-theme="light"] { --surf:#fff; --surf-deep:#eaf6ff; --surf-rgb:255,255,255; --ov-rgb:13,62,124; --fg-strong:#0a1f44; --bg-panel:rgba(255,255,255,.68); --bg-panel-solid:#fff;
+  --accent-bright:#0d3e7c; --text-primary:#0a1f44; --text-secondary:#33537f; --text-muted:#5b7aa5; }
+body { background:radial-gradient(900px 600px at 0 0,rgba(21,121,230,.28),transparent 70%),radial-gradient(800px 600px at 100% 60%,rgba(91,175,249,.18),transparent 70%),var(--surf-deep) fixed; }
+.app-shell, .stage, .main-content { background:transparent; }
+.panel-card, .mt-card, .item-card, .stat-mini-card, .login-card, .toast { background:var(--bg-panel); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border:1px solid var(--border-subtle); border-radius:var(--radius-lg); box-shadow:0 18px 40px -24px rgba(0,0,0,.6); }
+.panel-card::before { display:none; }
+.rail { background:var(--bg-panel); backdrop-filter:blur(18px); border:1px solid var(--border-subtle); }
+@media (min-width:801px) { .rail { top:14px; bottom:14px; height:auto; border-radius:32px; margin-inline-start:10px; } }
+.rail-btn { border-radius:999px; } .rail-btn::before { display:none; }
+.rail-btn.active { background:#b9deff; color:#0a1f44; } .rail-btn.active em, .rail-btn.active span { color:#0a1f44; }
+.portal-topbar { background:transparent; backdrop-filter:blur(14px); border:0; }
+.btn, .seg, .topbar-user-pill, .tag, .panel-tag { border-radius:999px; }
+.btn-primary { background:linear-gradient(135deg,#5baff9,#1579e6); color:#fff; border:0; box-shadow:0 8px 20px -10px #1579e6; }
+input, select, textarea { border-radius:14px !important; }
+.mt-nav { border:1px solid var(--border-subtle); border-radius:999px; background:var(--bg-panel); backdrop-filter:blur(18px); width:fit-content; max-width:100%; margin-inline:auto; padding:6px; gap:4px; }
+.mt-nav a { border:0; border-radius:999px; padding:8px 18px; } .mt-nav a.active { background:#b9deff; color:#0a1f44; }
+.ov { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; margin-bottom:24px; }
+.ov-main { grid-column:1/-1; } .ov-main h1 { margin:0; font-size:clamp(2rem,5vw,3.6rem); letter-spacing:.08em; }
+.ov .mt-card { padding:18px 22px; } .ov b { display:block; font-size:2rem; } .ov small { color:var(--text-muted); }
+.ov-bar { height:8px; border-radius:9px; background:var(--accent-dim); margin-top:10px; overflow:hidden; } .ov-bar i { display:block; height:100%; background:linear-gradient(90deg,#b9deff,#1579e6); }

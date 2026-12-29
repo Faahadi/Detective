@@ -23,7 +23,7 @@ const currentSector = () => {
 function sectorsPage() {
   const m = me();
   return `
-  <div class="panel-card" style="margin-bottom:20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:32px;border:1px solid #c9a227;background-image:linear-gradient(120deg,rgba(201,162,39,.22),rgba(31,58,138,.28))">
+  <div class="panel-card" style="margin-bottom:20px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:28px">
     ${avatar(m)}
     <div>
       <h2 class="page-title" dir="auto">${esc(m.name)}</h2>
@@ -145,7 +145,7 @@ function route(keepScroll) {
   if (page === 'reports') bindReportsSearch();
   if (page === 'tickets') bindTickets();
   if (page === 'admin') bindAdmin();
-  if (page === 'sectors') { bindSectors(); bindHero(); drawContent(HOME_KEYS); }
+  if (page === 'sectors') { bindSectors(); drawContent(HOME_KEYS); }
   if (['radio', 'fines', 'rules', 'promotions'].includes(page)) drawContent([page]);
   if (page === 'tree') bindTree();
   if (page === 'leave') bindLeave();
@@ -158,6 +158,7 @@ function route(keepScroll) {
   if (page === 'squad') bindSquad();
   if (page === 'ia' || page === 'academy') bindCallup();
   if (['new', 'newHome', 'edit'].includes(page) && $('#rf')) bindReport();
+  applyBrand(page);
   bindDeleteButtons();
   if (keepScroll !== true) scrollTo(0, 0);
 }

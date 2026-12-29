@@ -95,7 +95,7 @@ function renderChrome(activePage) {
 
   // كل قسم له قائمته
   const sector = m && activePage !== 'sectors' ? currentSector() : '';
-  const switcher = m ? railLink('sectors', 'fa-table-cells-large', 'الرئيسية العامة') : '';
+  const switcher = m ? railLink('sectors', 'fa-table-cells-large', 'العامة') : '';
   const adminLink = m && can('logs') ? railLink('admin', 'fa-gear', t('navAdmin')) : '';
   $('#railMainGroup').innerHTML = !m ? '' : switcher + (sector === 'detective'
     ? railLink('home', 'fa-house', t('navHome')) +
