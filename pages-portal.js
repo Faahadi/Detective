@@ -14,18 +14,42 @@ const streams = s => (s || '').split('\n').map(l => l.trim().split(/[\s:]+/)).fi
   const src = p.toLowerCase() === 'kick' ? `https://player.kick.com/${n}?autoplay=false&muted=true` : `https://player.twitch.tv/?channel=${n}&parent=${location.hostname}&autoplay=false&muted=true`;
   return `<div><iframe src="${src}" title="${n}" loading="lazy" allowfullscreen style="width:100%;aspect-ratio:16/9;border:0;border-radius:10px"></iframe><div class="tk-log-meta" dir="ltr">${n} • ${esc(p)}</div></div>`;
 }).join('');
-const grid = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px';
+const section = (title, body) => `<section style="margin:40px 0"><h2 class="mt-title">${title}</h2>${body}</section>`;
 // خبر: التاريخ (اختياري) ثم العنوان ثم النص
-const newsCards = s => `<div style="${grid}">${blocks(s).map(b => {
+const newsCards = v => `<div class="mt-news">${blocks(v).map(b => {
   const l = b.split('\n'), date = /\d{4}/.test(l[0]) ? l.shift() : '';
   const [h, ...body] = l;
-  return `<article class="panel-card"><small style="color:#ff6b35">${esc(date)}</small><h3 dir="auto">${esc(h)}</h3>
-    <details><summary style="color:#ff6b35;cursor:pointer">قراءة المزيد</summary><p style="white-space:pre-wrap">${esc(body.join('\n'))}</p></details></article>`;
+  return `<article class="mt-card"><small class="mt-date">${esc(date)}</small><h3 dir="auto">${esc(h)}</h3><p class="mt-body">${esc(body.join('\n'))}</p>
+    <button type="button" class="mt-more" onclick="this.previousElementSibling.classList.toggle('open')">قراءة المزيد</button></article>`;
 }).join('')}</div>`;
-const teamHtml = list => `<div style="${grid}">${list.map(m => `<a class="panel-card" href="https://discord.com/users/${esc(m.id)}" target="_blank" rel="noopener" style="text-align:center;color:inherit;text-decoration:none">
-  ${m.avatar ? `<img src="${esc(m.avatar)}" alt="" style="width:84px;height:84px;border-radius:50%">` : avatar(m, 'tree-avatar')}
-  <h3 dir="auto" style="margin:10px 0 4px">${esc(m.name)}</h3><div class="tk-log-meta" dir="ltr">${esc(m.title)}<br>LSPD</div></a>`).join('')}</div>`;
-const EDIT_HINT = { news: 'الأخبار (كل خبر: العنوان بسطر وتحته النص، وبينها سطر فاضي)', faq: 'الأسئلة الشائعة (السؤال ثم الجواب)', team: 'الفريق (كل منصب واسمه، وبينها سطر فاضي)',
+// خانة الفريق: آيدي الشخص ثم روابطه (x.com و kick.com)
+const teamCards = (list, links) => `<div class="mt-team">${list.map(m => {
+  const urls = ((links || '').split('\n').find(l => l.includes(m.id)) || '').match(/https:\/\/(?:www\.)?(?:x|kick)\.com\/[\w./-]+/g) || [];
+  return `<div class="mt-card mt-person">
+    ${m.avatar ? `<img class="mt-ava" src="${esc(m.avatar.replace('size=64', 'size=256'))}" alt="">` : `<div class="mt-ava">${esc(initials(m.name))}</div>`}
+    <strong dir="auto">${esc(m.name)}</strong><span dir="ltr" title="${esc(m.title)}">${esc(m.title)}</span><small>LSPD</small>
+    <div class="mt-social"><a href="https://discord.com/users/${esc(m.id)}" target="_blank" rel="noopener" aria-label="Discord"><i class="fa-brands fa-discord"></i></a>
+      ${urls.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${u.includes('kick.com') ? '<b>K</b>' : '<b>𝕏</b>'}</a>`).join('')}</div></div>`;
+}).join('') || '<p class="tk-log-meta">ما فيه أعضاء بهذي الرتب</p>'}</div>`;
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .mt-title { text-align:center; font-size:2.2rem; margin:0 0 28px; }
+  .mt-news { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:20px; }
+  .mt-card { background:var(--bg-card,rgba(127,127,127,.07)); border:1px solid var(--border-subtle); border-radius:16px; padding:22px; }
+  .mt-card:hover { border-color:#ff6b35; }
+  .mt-date { color:#ff6b35; font-weight:700; text-transform:uppercase; direction:ltr; display:block; }
+  .mt-card h3 { margin:8px 0; }
+  .mt-body { opacity:.7; white-space:pre-wrap; line-height:1.7; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .mt-body.open { display:block; }
+  .mt-more { background:none; border:0; padding:0; color:#ff6b35; cursor:pointer; font:inherit; }
+  .mt-team { display:flex; gap:20px; overflow-x:auto; justify-content:safe center; padding-bottom:10px; }
+  .mt-person { flex:0 0 220px; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .mt-ava { width:96px; height:96px; border-radius:50%; object-fit:cover; border:4px solid rgba(255,107,53,.18); display:flex; align-items:center; justify-content:center; margin-bottom:18px; font-size:1.6rem; }
+  .mt-person span { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:.65; font-size:.85rem; }
+  .mt-person small { opacity:.45; }
+  .mt-social { display:flex; gap:10px; margin-top:12px; }
+  .mt-social a { width:34px; height:34px; border-radius:50%; border:1px solid var(--border-subtle); display:flex; align-items:center; justify-content:center; color:inherit; text-decoration:none; }
+</style>`);
+const EDIT_HINT = { news: 'الأخبار (كل خبر: العنوان بسطر وتحته النص، وبينها سطر فاضي)', faq: 'الأسئلة الشائعة (السؤال ثم الجواب)', team: 'روابط الفريق (سطر لكل شخص: آيدي الديسكورد ثم رابط x ورابط kick)',
   events: 'التقويم (تاريخ وحدث)', streamers: 'البث (سطر لكل قناة: kick الاسم أو twitch الاسم)', radio: 'أكواد الراديو (الصق الجدول)', fines: 'المخالفات (الصق الجداول)', rules: 'قوانين الشرطة (عنوان قصير بسطر، وتحته النص)', promotions: 'الترقيات' };
 const tabRow = s => s.split('|').join('\t');
 const DEFAULTS = {
@@ -50,7 +74,7 @@ async function drawContent(keys) {
   const c = { ...d.content };
   for (const k in DEFAULTS) c[k] ||= DEFAULTS[k];
   const view = {
-    news: () => card('آخر الأخبار', newsCards(c.news)), faq: () => card('الأسئلة الشائعة', posts(c.faq)), team: () => card('تعرّف على الفريق', c.team ? posts(c.team) : teamHtml(d.team || [])),
+    news: () => section('آخر الأخبار', newsCards(c.news)), faq: () => card('الأسئلة الشائعة', posts(c.faq)), team: () => section('تعرّف على الفريق', teamCards(d.team || [], c.team)),
     events: () => card('التقويم', posts(c.events)), streamers: () => card('البث المباشر', `<div class="cards-grid">${streams(c.streamers)}</div>`),
     radio: () => card('Radio Protocols', tables(c.radio)), fines: () => card('المخالفات والعقوبات', tables(c.fines)),
     rules: () => card('قوانين الشرطة', tables(c.rules)), promotions: () => card('الترقيات', tables(c.promotions))
