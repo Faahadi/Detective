@@ -1,5 +1,5 @@
 // ---------- الرئيسية: لوحة زجاجية فوق خلفية كاملة ----------
-const PINS = [[18, 24], [56, 14], [34, 52], [66, 44], [14, 72]];
+const PINS = [[14, 46], [34, 62], [10, 74], [52, 76], [56, 48]]; // بعيد عن شعار المدينة
 const dhCard = (title, body, cls = '') => `<section class="dh-glass ${cls}"><h3>${title}</h3>${body}</section>`;
 const dhStat = (label, id, extra = '') => `<div class="dh-mini"><small>${label}</small><b id="${id}">—</b>${extra}</div>`;
 
