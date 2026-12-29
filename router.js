@@ -40,7 +40,7 @@ function sectorsPage() {
       <i class="fa-solid ${SECTORS[s].icon}" style="font-size:2.4rem" aria-hidden="true"></i>
       <h3 style="margin:14px 0 0">${SECTORS[s].title}</h3>
     </button>`).join('')}</div>
-  <div style="margin-top:20px">${myTickets()}<div id="ctBox"></div></div>`;
+  <div id="ctBox"></div>`;
 }
 
 // ---------- السلم الهرمي لكل قسم ----------
@@ -94,7 +94,7 @@ function route(keepScroll) {
     if (page === 'home' && !currentSector()) page = 'sectors';
     if (page === 'home' && currentSector()) page = sectorHome(currentSector());
     // التذاكر والإدارة مشتركة بين الأقسام
-    const shared = ['sectors', 'tickets', 'admin', 'login', 'tree', 'leave', 'exam', 'cadet', 'roster', 'radio', 'fines', 'rules', 'promotions', 'profile'].includes(page);
+    const shared = ['sectors', 'tickets', 'admin', 'login', 'tree', 'leave', 'exam', 'cadet', 'roster', 'radio', 'fines', 'rules', 'promotions', 'guide', 'dashboard', 'live', 'leaders', 'profile'].includes(page);
     const sector = shared ? currentSector() || (['tickets', 'admin', 'tree', 'leave', 'exam', 'cadet', 'roster', 'profile'].includes(page) ? list[0] : '') : list.includes(page) ? page : 'detective';
     if (!shared && !list.includes(sector)) page = 'sectors';
     else if (sector) sessionStorage.setItem('db_sector', sector);
@@ -113,6 +113,10 @@ function route(keepScroll) {
     admin,
     tree: treePage,
     leave: leavePage,
+    guide: guidePage,
+    dashboard: dashboardPage,
+    live: () => '<div id="ctBox"></div>',
+    leaders: leadersPage,
     radio: () => '<div id="ctBox"></div>',
     fines: () => '<div id="ctBox"></div>',
     rules: () => '<div id="ctBox"></div>',
@@ -133,7 +137,7 @@ function route(keepScroll) {
     view: () => view(arg)
   };
   if (!pages[page]) page = 'home';
-  $('#app').innerHTML = pages[page]();
+  $('#app').innerHTML = (PORTAL_TABS.some(([id]) => id === page) ? portalNav(page) : '') + pages[page]();
 
   if (page === 'login') bindLogin();
   if (page === 'home') bindHome();
@@ -145,6 +149,9 @@ function route(keepScroll) {
   if (['radio', 'fines', 'rules', 'promotions'].includes(page)) drawContent([page]);
   if (page === 'tree') bindTree();
   if (page === 'leave') bindLeave();
+  if (page === 'dashboard') bindDashboard();
+  if (page === 'leaders') bindLeaders();
+  if (page === 'live') drawContent(['streamers']);
   if (page === 'exam') bindExam();
   if (page === 'cadet') bindCadet();
   if (page === 'roster') bindRoster();
@@ -162,7 +169,7 @@ setInterval(recheckRole, 5 * 60 * 1000);
 // تحديث بالخلفية بدون مقاطعة الكتابة أو مسح نموذج مفتوح
 const busy = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) ||
   [...document.querySelectorAll('#app input, #app textarea')].some(el => el.type !== 'file' && el.value !== el.defaultValue) ||
-  /^#(new|newHome|edit|ia|academy|squad|leave|exam|cadet|roster|radio|fines|sectors|rules|promotions)/.test(location.hash);
+  /^#(new|newHome|edit|ia|academy|squad|leave|exam|cadet|roster|radio|fines|sectors|rules|promotions|guide|dashboard|live|leaders)/.test(location.hash);
 async function autoSync() {
   if (document.visibilityState !== 'visible' || busy()) return;
   if (await refresh() && !busy()) route(true);

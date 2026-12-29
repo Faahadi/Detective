@@ -35,15 +35,15 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .mt-title { text-align:center; font-size:2.2rem; margin:0 0 28px; }
   .mt-news { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:20px; }
   .mt-card { background:var(--bg-card,rgba(127,127,127,.07)); border:1px solid var(--border-subtle); border-radius:16px; padding:22px; }
-  .mt-card:hover { border-color:#ff6b35; }
-  .mt-date { color:#ff6b35; font-weight:700; text-transform:uppercase; direction:ltr; display:block; }
+  .mt-card:hover { border-color:var(--accent-bright,#9aa0a8); }
+  .mt-date { color:var(--accent-bright,#9aa0a8); font-weight:700; text-transform:uppercase; direction:ltr; display:block; }
   .mt-card h3 { margin:8px 0; }
   .mt-body { opacity:.7; white-space:pre-wrap; line-height:1.7; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .mt-body.open { display:block; }
-  .mt-more { background:none; border:0; padding:0; color:#ff6b35; cursor:pointer; font:inherit; }
+  .mt-more { background:none; border:0; padding:0; color:var(--accent-bright,#9aa0a8); cursor:pointer; font:inherit; }
   .mt-team { display:flex; gap:20px; overflow-x:auto; justify-content:safe center; padding-bottom:10px; }
   .mt-person { flex:0 0 220px; display:flex; flex-direction:column; align-items:center; text-align:center; }
-  .mt-ava { width:96px; height:96px; border-radius:50%; object-fit:cover; border:4px solid rgba(255,107,53,.18); display:flex; align-items:center; justify-content:center; margin-bottom:18px; font-size:1.6rem; }
+  .mt-ava { width:96px; height:96px; border-radius:50%; object-fit:cover; border:4px solid rgba(150,155,165,.25); display:flex; align-items:center; justify-content:center; margin-bottom:18px; font-size:1.6rem; }
   .mt-person span { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:.65; font-size:.85rem; }
   .mt-person small { opacity:.45; }
   .mt-social { display:flex; gap:10px; margin-top:12px; }
@@ -74,8 +74,9 @@ async function drawContent(keys) {
   const c = { ...d.content };
   for (const k in DEFAULTS) c[k] ||= DEFAULTS[k];
   const view = {
-    news: () => section('آخر الأخبار', newsCards(c.news)), faq: () => card('الأسئلة الشائعة', posts(c.faq)), team: () => section('تعرّف على الفريق', teamCards(d.team || [], c.team)),
-    events: () => card('التقويم', posts(c.events)), streamers: () => card('البث المباشر', `<div class="cards-grid">${streams(c.streamers)}</div>`),
+    news: () => section('آخر الأخبار', newsCards(c.news)), faq: () => section('الأسئلة الشائعة', `<div style="max-width:760px;margin:auto">${blocks(c.faq).map(b => { const [q, ...ans] = b.split('\n');
+      return `<details class="mt-card mt-faq" open><summary>${esc(q)}</summary><p>${esc(ans.join('\n'))}</p></details>`; }).join('')}</div>`), team: () => section('تعرّف على الفريق', teamCards(d.team || [], c.team)),
+    events: () => card('التقويم', posts(c.events)), streamers: () => section('البث المباشر الآن', `<p class="mt-sub">بث مباشر لأعضاء القسم على تويتش أو كيك</p><div class="cards-grid">${streams(c.streamers) || '<div class="empty-state"><i class="fa-solid fa-video-slash"></i><span>لا يوجد أحد في بث مباشر حالياً</span></div>'}</div>`),
     radio: () => card('Radio Protocols', tables(c.radio)), fines: () => card('المخالفات والعقوبات', tables(c.fines)),
     rules: () => card('قوانين الشرطة', tables(c.rules)), promotions: () => card('الترقيات', tables(c.promotions))
   };
@@ -89,4 +90,62 @@ async function drawContent(keys) {
   });
 }
 const myTickets = () => card('آخر تذاكرك', load('db_tickets').slice(-4).reverse().map(t => `<a class="tk-log-row" href="#tickets"><span dir="ltr">${esc(t.code)}</span><span>${esc(t.subject)}</span></a>`).join(''));
-const HOME_KEYS = ['news', 'events', 'streamers', 'team', 'faq'];
+const HOME_KEYS = ['news', 'faq', 'team'];
+
+DEFAULTS.faq = "ماهي حقوق المواطن اثناء القبض عليه ؟\nيجب عليه إحترام العسكري وإحترام الاوامر التي تصدر عليه , ويحق له طلب محامي قبل توجهه للقسم وفي خلاف ذالك يعد مخالفة\n\nهل يجب ان تكون السيرة الذاتية المرفقه في التقديم مكتوبه باللغة العربية ؟\nغير صحيح يكون على حسب شخصيتك داخل السيرفر بماذا تتميز بالعربية او الانجيلزيه\n\nيوجد بعض الاسئلة غير متوفرة بالقوانين كيف يمكنني الإجابة عليها ؟\nهذه الاسئلة تختبر فهمك ومدى استيعابك للقوانين الموضحه لك\n\nكم الحد الادنى للعمر المحدد للإنضمام للشرطة ؟\n+18\n\nهل يعتبر مشاهدة العسكري لشخص ب موقع جريمة يعتبر دليل لتثبيت التهمه ؟\nفي حال تم تصويرك وسحب أقوالك نعم , وتختلف من حالة لأخرى\n\nهل يجب إرفاق سيرة ذاتية في التقديم ؟\nصحيح\n\nهل يوجد طريقه اخرى للقبول في الشرطه مثل ترشيح اشخاص او طريقة غير التقديم الالكتروني مثل داخل الرول بلاي ؟\nغير صحيح لايوجد وفي حصل استثناء غير ذالك سيتم الإعلان عنه\n\nهل يوجد موعد محدد لإفتتاح التقديم ؟\nغير صحيح لايوجد وقت معين وفي حال تم فتحه سيتم الإعلان عنه";
+
+// ---------- الشريط العلوي وصفحات الدليل ولوحة التحكم والمتصدرين ----------
+const PORTAL_TABS = [['sectors', 'الرئيسية'], ['guide', 'الدليل'], ['dashboard', 'لوحة التحكم'], ['live', 'البث المباشر'], ['leaders', 'المتصدرون']];
+const portalNav = page => `<nav class="mt-nav">${PORTAL_TABS.map(([id, label]) => `<a href="#${id}" class="${id === page ? 'active' : ''}">${label}</a>`).join('')}</nav>`;
+const panel = (icon, title, body, href) => `<div class="mt-card"><div class="mt-head"><span><i class="fa-solid ${icon}"></i> <strong>${title}</strong></span>${href ? `<a href="#${href}">عرض الكل ←</a>` : ''}</div>${body}</div>`;
+const empty = (icon, text) => `<div class="empty-state"><i class="fa-solid ${icon}"></i><span>${text}</span></div>`;
+
+const guidePage = () => `<h2 class="mt-title">الدليل</h2><div class="mt-news">${[['rules', 'fa-gavel', 'القوانين'], ['fines', 'fa-money-bill', 'المخالفات'], ['radio', 'fa-walkie-talkie', 'أكواد الراديو'], ['promotions', 'fa-ranking-star', 'الترقيات']]
+  .map(([h, i, l]) => `<a class="mt-card" href="#${h}" style="text-align:center;color:inherit;text-decoration:none"><i class="fa-solid ${i}" style="font-size:2rem"></i><h3>${l}</h3></a>`).join('')}</div>`;
+
+// أسبوعين من بداية الأسبوع الحالي
+function calendar(events) {
+  const now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+  const cells = Array.from({ length: 14 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+  return `<div class="mt-cal">${['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'].map(d => `<small>${d}</small>`).join('')}
+    ${cells.map(d => `<div class="${d.toDateString() === now.toDateString() ? 'today' : ''}">${d.getDate()}</div>`).join('')}</div>
+    <div style="margin-top:10px">${posts(events) || '<p class="tk-log-meta">لا توجد مواعيد</p>'}</div>`;
+}
+const dashboardPage = () => `<h2 class="mt-title">لوحة التحكم</h2><div id="dashBox"></div><div id="ctBox"></div>`;
+async function bindDashboard() {
+  const d = await rpc('db_action', { tok: token, act: 'content.get' }).catch(() => null), box = $('#dashBox');
+  if (!box) return;
+  const tickets = load('db_tickets').slice(-4).reverse().map(t => `<a class="tk-log-row" href="#tickets"><span dir="ltr">${esc(t.code)}</span><span>${esc(t.subject)}</span></a>`).join('');
+  box.innerHTML = panel('fa-clipboard', 'النماذج المتاحة', empty('fa-clipboard', 'لا توجد نماذج متاحة للتقديم حالياً.')) +
+    `<div class="mt-two">${panel('fa-ticket', 'أحدث التذاكر', tickets || empty('fa-folder-open', 'لا توجد تذاكر بعد. <a href="#tickets">أنشئ أول تذكرة لك</a>'), 'tickets')}
+      ${panel('fa-calendar-days', 'التقويم', calendar(d?.content?.events))}
+      ${panel('fa-file-lines', 'أحدث النماذج', empty('fa-file', 'لم ترسل أي نموذج بعد.'))}
+      ${panel('fa-gavel', 'أحدث القضايا المرفوعة ضدك', empty('fa-scale-balanced', 'لا توجد قضايا ضدك.'))}</div>`;
+  drawContent(['events']);
+}
+
+const leadersPage = () => `<h2 class="mt-title">المتصدرون</h2><div id="ldBox"></div>`;
+async function bindLeaders() {
+  const d = await rpc('db_action', { tok: token, act: 'academy.roster' }).catch(() => null), box = $('#ldBox');
+  if (!box) return;
+  box.innerHTML = [...(d?.list || [])].sort((a, b) => (b.points || 0) - (a.points || 0)).slice(0, 20)
+    .map((r, i) => `<div class="mt-card mt-head" style="margin-bottom:8px;padding:12px 18px"><span><strong>${i + 1}.</strong> ${esc(r.name)} <small class="tk-log-meta" dir="ltr">${esc(r.rank)}</small></span><strong>${r.points || 0}</strong></div>`)
+    .join('') || empty('fa-trophy', 'استورد جدول الشرطة عشان يطلع الترتيب.');
+}
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+  #app .empty-state a { color:var(--accent-bright,#9aa0a8); }
+  .mt-nav { display:flex; gap:22px; justify-content:center; flex-wrap:wrap; border-bottom:1px solid var(--border-subtle); margin-bottom:22px; }
+  .mt-nav a { color:inherit; text-decoration:none; padding:10px 2px; opacity:.65; border-bottom:2px solid transparent; }
+  .mt-nav a.active { opacity:1; border-color:var(--accent-bright,#9aa0a8); }
+  .mt-sub { text-align:center; opacity:.65; margin-top:-16px; }
+  .mt-faq { margin-bottom:12px; padding:16px 20px; }
+  .mt-faq summary { cursor:pointer; font-weight:700; }
+  .mt-faq p { opacity:.65; margin:10px 0 0; white-space:pre-wrap; }
+  .mt-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .mt-head a { color:inherit; opacity:.65; text-decoration:none; }
+  .mt-two { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px; margin-top:18px; }
+  .mt-cal { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin-top:12px; text-align:center; }
+  .mt-cal div { border:1px solid var(--border-subtle); border-radius:8px; min-height:48px; padding:4px; font-size:.8rem; }
+  .mt-cal .today { background:var(--accent-bright,#9aa0a8); color:#0b0b0c; font-weight:800; }
+</style>`);
