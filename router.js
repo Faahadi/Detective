@@ -137,7 +137,7 @@ function route(keepScroll) {
     view: () => view(arg)
   };
   if (!pages[page]) page = 'home';
-  $('#app').innerHTML = (PORTAL_TABS.some(([id]) => id === page) ? portalNav(page) : '') + pages[page]();
+  $('#app').innerHTML = (PORTAL_TABS.some(([id]) => id === page) ? portalNav(page) : '') + (page === 'sectors' ? heroHtml() : '') + pages[page]();
 
   if (page === 'login') bindLogin();
   if (page === 'home') bindHome();
@@ -145,7 +145,7 @@ function route(keepScroll) {
   if (page === 'reports') bindReportsSearch();
   if (page === 'tickets') bindTickets();
   if (page === 'admin') bindAdmin();
-  if (page === 'sectors') { bindSectors(); drawContent(HOME_KEYS); }
+  if (page === 'sectors') { bindSectors(); bindHero(); drawContent(HOME_KEYS); }
   if (['radio', 'fines', 'rules', 'promotions'].includes(page)) drawContent([page]);
   if (page === 'tree') bindTree();
   if (page === 'leave') bindLeave();

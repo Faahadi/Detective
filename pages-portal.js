@@ -149,3 +149,68 @@ document.head.insertAdjacentHTML('beforeend', `<style>
   .mt-cal div { border:1px solid var(--border-subtle); border-radius:8px; min-height:48px; padding:4px; font-size:.8rem; }
   .mt-cal .today { background:var(--accent-bright,#9aa0a8); color:#0b0b0c; font-weight:800; }
 </style>`);
+
+// ---------- الواجهة التفاعلية ----------
+const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+function heroScene() {
+  const win = (x, y) => `<g class="win" data-win><rect x="${x}" y="${y}" width="62" height="58"/><path d="M${x + 31} ${y}v58M${x} ${y + 29}h62" stroke="#15161a" stroke-width="4"/></g>`;
+  const car = x => `<g transform="translate(${x} 452)"><path d="M0 46V26l32-6 24-22h78l28 22 42 7v19z" fill="#101115"/><path d="M62 4h32v17H45zM101 4h28l20 17h-48z" fill="#4a4e57"/>
+    <rect class="siren red" x="76" y="-10" width="18" height="7" rx="2"/><rect class="siren blue" x="96" y="-10" width="18" height="7" rx="2"/>
+    <circle cx="45" cy="50" r="16" fill="#050506"/><circle cx="163" cy="50" r="16" fill="#050506"/><text x="105" y="40" fill="#e8e9ec" font-size="15" font-weight="800" text-anchor="middle">POLICE</text></g>`;
+  return `<svg viewBox="0 0 1200 540" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <rect width="1200" height="540" class="sky"/><circle cx="190" cy="95" r="38" class="orb"/>
+    <g class="stars">${range(50, i => `<circle cx="${(i * 239) % 1200}" cy="${(i * 97) % 230}" r="${1 + i % 2}"/>`)}</g>
+    <g class="far" data-depth="8">${range(16, i => `<rect x="${i * 80 - 20}" y="${230 + (i * 53) % 110}" width="66" height="300"/>`)}</g>
+    <g data-depth="3">
+      <path d="M250 200h700v300H250z" class="wall"/><path d="M230 205l120-55h500l120 55z" fill="#202227"/>
+      <path d="M560 150V70M542 90h36M548 105h24" stroke="#202227" stroke-width="5"/><circle class="siren red" cx="560" cy="68" r="5"/>
+      ${range(4, i => win(285 + i * 82, 232) + win(285 + i * 82, 322))}${range(4, i => win(610 + i * 82, 232) + win(610 + i * 82, 322))}
+      <rect x="460" y="392" width="280" height="20" fill="#17181c"/><rect x="530" y="412" width="140" height="88" class="door"/><path d="M600 412v88" stroke="#15161a" stroke-width="5"/>
+      <text x="600" y="214" text-anchor="middle" fill="#f2f3f5" font-size="17" font-weight="800" letter-spacing="3">LOS SANTOS POLICE DEPARTMENT</text>
+    </g>
+    <rect y="498" width="1200" height="42" fill="#0b0c0e"/><g data-depth="-6">${car(120)}${car(870)}</g>
+  </svg>`;
+}
+const heroHtml = () => `<header class="hero">${heroScene()}<div class="hero-text">
+  <p class="hero-radio" id="heroRadio"></p><h1>شرطة <span>لوس سانتوس</span></h1><p>الموقع الرسمي لشرطة لوس سانتوس</p>
+  <a class="btn btn-primary" href="#dashboard">الذهاب إلى لوحة التحكم</a></div></header>`;
+
+const CALLS = ['دسباتش: جميع الوحدات، توجهوا إلى سرقة المصرف', 'دسباتش: مطاردة مركبة 10-1 في العامة', 'دسباتش: المكان آمن Code 4'];
+let heroTimer;
+function bindHero() {
+  const hero = document.querySelector('.hero');
+  clearInterval(heroTimer);
+  if (!hero) return;
+  let n = 0, call = 0;
+  heroTimer = setInterval(() => {
+    const line = $('#heroRadio');
+    if (!line) return clearInterval(heroTimer);
+    line.textContent = CALLS[call].slice(0, ++n) + '▌';
+    if (n > CALLS[call].length + 40) { n = 0; call = (call + 1) % CALLS.length; }
+  }, 60);
+  hero.onpointermove = e => {
+    const x = (e.clientX - hero.getBoundingClientRect().left) / hero.clientWidth - 0.5;
+    hero.querySelectorAll('[data-depth]').forEach(g => { g.style.transform = `translateX(${x * g.dataset.depth * 2}px)`; });
+  };
+  hero.querySelectorAll('[data-win]').forEach((w, i) => {
+    w.classList.toggle('off', i % 3 === 1);
+    w.onclick = () => w.classList.toggle('off');
+  });
+}
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+  .hero { position:relative; height:min(70vh,540px); min-height:380px; border-radius:18px; overflow:hidden; margin-bottom:24px; }
+  .hero svg { width:100%; height:100%; display:block; }
+  .hero .sky { fill:#121318; } .hero .far { fill:#1b1d23; } .hero .wall { fill:#3a3d45; } .hero .orb { fill:#d9dce2; } .hero .stars { fill:#c9ccd3; }
+  .hero .door { fill:#b9bec8; } .hero .win { fill:#d5d9e0; cursor:pointer; transition:fill .3s; } .hero .win.off { fill:#23252b; }
+  .hero [data-depth] { transition:transform .2s; }
+  .hero .siren { animation:siren 1s steps(1) infinite; } .hero .red { fill:#c2414b; } .hero .blue { fill:#3f6fc4; animation-delay:.5s; }
+  @keyframes siren { 50% { opacity:.15; } }
+  :root[data-theme="light"] .hero .sky { fill:#d5d9df; } :root[data-theme="light"] .hero .far { fill:#a9aeb8; }
+  :root[data-theme="light"] .hero .wall { fill:#6b6f78; } :root[data-theme="light"] .hero .orb { fill:#fff; } :root[data-theme="light"] .hero .stars { display:none; }
+  .hero-text { position:absolute; top:6%; inset-inline-start:4%; color:#fff; text-shadow:0 2px 10px #000; pointer-events:none; }
+  .hero-text h1 { font-size:clamp(1.8rem,4.5vw,3.4rem); margin:4px 0; } .hero-text h1 span { color:#aeb4be; } .hero-text p { margin:0 0 8px; }
+  .hero-text a { pointer-events:auto; text-shadow:none; }
+  .hero-radio { min-height:1.6em; font-size:.85rem; }
+  @media (prefers-reduced-motion: reduce) { .hero .siren { animation:none; } }
+</style>`);
