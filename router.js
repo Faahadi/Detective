@@ -125,7 +125,7 @@ function route(keepScroll) {
     cadet: () => mySectors().includes('academy') ? cadetPage() : home(),
     roster: rosterPage,
     squad: squadPage,
-    sectors: sectorsPage,
+    sectors: dashHomePage,
     ia: () => callupPage('ia'),
     academy: () => callupPage('academy'),
     new: () => reportForm(),
@@ -137,7 +137,7 @@ function route(keepScroll) {
     view: () => view(arg)
   };
   if (!pages[page]) page = 'home';
-  $('#app').innerHTML = (PORTAL_TABS.some(([id]) => id === page) ? portalNav(page) : '') + (page === 'sectors' ? heroHtml() : '') + pages[page]();
+  $('#app').innerHTML = (PORTAL_TABS.some(([id]) => id === page) ? portalNav(page) : '') + pages[page]();
 
   if (page === 'login') bindLogin();
   if (page === 'home') bindHome();
@@ -145,7 +145,7 @@ function route(keepScroll) {
   if (page === 'reports') bindReportsSearch();
   if (page === 'tickets') bindTickets();
   if (page === 'admin') bindAdmin();
-  if (page === 'sectors') { bindSectors(); drawContent(HOME_KEYS); }
+  if (page === 'sectors') { bindSectors(); bindDashHome(); drawContent(HOME_KEYS); }
   if (['radio', 'fines', 'rules', 'promotions'].includes(page)) drawContent([page]);
   if (page === 'tree') bindTree();
   if (page === 'leave') bindLeave();
@@ -159,6 +159,8 @@ function route(keepScroll) {
   if (page === 'ia' || page === 'academy') bindCallup();
   if (['new', 'newHome', 'edit'].includes(page) && $('#rf')) bindReport();
   applyBrand(page);
+  document.body.classList.toggle('enter', document.body.dataset.page !== page);
+  document.body.dataset.page = page;
   bindDeleteButtons();
   if (keepScroll !== true) scrollTo(0, 0);
 }
