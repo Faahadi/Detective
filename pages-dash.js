@@ -61,14 +61,4 @@ async function bindDashHome() {
   };
 }
 
-// الأرقام تعد من صفر وقت دخول الصفحة
-function countUp(el, to) {
-  if (!document.body.classList.contains('enter') || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = to.toLocaleString('en-US'); return; }
-  const start = performance.now();
-  const step = now => {
-    const k = Math.min(1, (now - start) / 1100);
-    el.textContent = Math.round(to * (1 - (1 - k) ** 3)).toLocaleString('en-US');
-    if (k < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
+const countUp = (el, to) => { el.textContent = to.toLocaleString('en-US'); };

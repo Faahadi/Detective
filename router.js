@@ -178,4 +178,4 @@ async function autoSync() {
   if (await refresh() && !busy()) route(true);
 }
 addEventListener('focus', autoSync);
-setInterval(autoSync, 25000);
+setInterval(autoSync, 60000);

@@ -56,7 +56,7 @@ if (sessionStorage.getItem('db_entered') === '1') {
     window.addEventListener('keydown', unlockAudio);
 
     sp.onclick = () => enterPortal(false);
-    splashTimer = setTimeout(() => enterPortal(true), 2000);
+    splashTimer = setTimeout(() => enterPortal(true), 700);
   }
 }
 
