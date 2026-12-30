@@ -154,7 +154,7 @@ function bindReport() {
       : await act('POST', '/api/reports', body);
     btn.disabled = false;
     if (out) {
-      if (!editing) { clearDraft(); await sendReportPdf(out.id); }
+      if (!editing) { clearDraft(); sendReportPdf(out.id); }
       location.hash = '#view/' + out.id;
     }
   };

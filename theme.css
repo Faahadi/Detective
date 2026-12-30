@@ -57,3 +57,6 @@ input, select, textarea { border-radius:0 !important; border-inline-start:3px so
 @media (max-width:900px) { .dh-side > * { grid-column:1/-1 !important; } .dh-bottom { grid-template-columns:1fr; } .dh-grid { grid-template-columns:1fr 1fr; } .rail-btn em { display:none; } }
 @media (prefers-reduced-motion:no-preference) { body.enter .main-content { animation:fadein .2s; } @keyframes fadein { from { opacity:0; } } }
 html body .mt-nav a { padding:10px 26px; opacity:1; border:0; } html body .mt-nav { gap:4px; justify-content:flex-start; }
+/* شريط تحميل */
+html.loading::before { content:""; position:fixed; top:0; left:0; height:3px; width:100%; z-index:999; background:linear-gradient(90deg,transparent,#5baff9,transparent); animation:load 1s linear infinite; }
+@keyframes load { from { transform:translateX(-100%); } to { transform:translateX(100%); } }

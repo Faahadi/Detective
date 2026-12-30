@@ -9,7 +9,22 @@ const discordUrl = (redirect, state) => 'https://discord.com/oauth2/authorize?' 
   scope: 'identify guilds.members.read', state
 });
 
+// نحتفظ بالقراءات دقيقة، وأي حفظ يمسحها
+const cache = new Map();
+const READS = ['academy.roster', 'content.get', 'tree.get', 'discord.roles'];
 async function rpc(fn, args = {}) {
+  const read = fn === 'db_action' && READS.includes(args.act);
+  const key = read ? JSON.stringify(args) : '';
+  if (read && cache.get(key)?.until > Date.now()) return structuredClone(cache.get(key).data);
+  if (!read && fn !== 'db_version' && fn !== 'db_bootstrap') cache.clear();
+  if (fn !== 'db_version') document.documentElement.classList.add('loading');
+  try {
+    const data = await send(fn, args);
+    if (read) cache.set(key, { data: structuredClone(data), until: Date.now() + 60000 });
+    return data;
+  } finally { document.documentElement.classList.remove('loading'); }
+}
+async function send(fn, args) {
   if (fn === 'db_discord') args = { ...args, tok: localStorage.getItem('db_token') || '' };
   const res = await fetch(`${SUPABASE_URL}/functions/v1/swift-handler`, {
     method: 'POST',
