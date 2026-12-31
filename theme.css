@@ -60,3 +60,10 @@ html body .mt-nav a { padding:10px 26px; opacity:1; border:0; } html body .mt-na
 /* شريط تحميل */
 html.loading::before { content:""; position:fixed; top:0; left:0; height:3px; width:100%; z-index:999; background:linear-gradient(90deg,transparent,#5baff9,transparent); animation:load 1s linear infinite; }
 @keyframes load { from { transform:translateX(-100%); } to { transform:translateX(100%); } }
+/* مربعات الاختيار والكتابة: ما تطلع بيضاء بكلام أبيض */
+#app select, #app option, #app input:not([type="checkbox"]):not([type="file"]), #app textarea { background-color:var(--surf-deep) !important; color:var(--text-primary) !important; border:1px solid var(--border-subtle); color-scheme:dark; }
+:root[data-theme="light"] #app select, :root[data-theme="light"] #app input, :root[data-theme="light"] #app textarea { color-scheme:light; }
+#app select.exs { width:92px !important; flex:none; padding:8px 10px; font-weight:800; font-size:1rem; text-align:center; border-inline-start:3px solid var(--accent); }
+/* الجواب تحت سؤاله */
+#exf .tk-log-row { margin-top:14px; }
+#exf .tk-log-row + p { margin:0; padding:8px 14px; background:var(--accent-dim); }
