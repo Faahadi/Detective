@@ -167,6 +167,9 @@ function applyBrand(page) {
   const name = inBureau ? 'مكتب التحقيقات' : 'Police';
   document.title = name;
   for (const id of ['#topbarBrand', '#footerCredit']) if ($(id)) $(id).textContent = name;
+  // شعار مكتب التحقيقات داخل قسمه فقط، وباقي الموقع شعار الشرطة
+  const logo = inBureau ? 'badge.jpg?v=7' : 'police.png';
+  document.querySelectorAll('.rail-logo, .login-logo-img').forEach(el => { el.src = logo; el.alt = name; });
 }
 Object.assign(I18N.ar, { loginTitle: 'تسجيل الدخول', loginSub: 'لأعضاء الشرطة فقط' });
 Object.assign(I18N.en, { loginTitle: 'Sign in', loginSub: 'Police members only' });
