@@ -9,7 +9,7 @@ const rosterPage = () => acShell('جدول الشرطة');
 async function bindExam() {
   const d = await acApi('exam').catch(() => null), box = $('#acBox');
   if (!d || !box) return;
-  const lines = d.text.split('\n').filter(x => x.trim()).map(x => ({ x, max: Number(x.match(/\((0\.5|1|2)\)/)?.[1] || 0) }));
+  const lines = String(d.text || '').split('\n').filter(x => x.trim()).map(x => ({ x, max: Number(x.match(/\((0\.5|1|2)\)/)?.[1] || 0) }));
   const total = lines.reduce((s, l) => s + l.max, 0);
   box.innerHTML = `
     <form id="exf" class="panel-card styled-form">
@@ -20,7 +20,7 @@ async function bindExam() {
       <h3>المجموع: <span id="exSum">0</span> / ${total}</h3>
       <button type="submit" class="btn btn-primary">حفظ النتيجة</button>
     </form>
-    <div class="panel-card"><h3>النتائج</h3>${d.results.map(r => `<div class="tk-log-row"><span>${esc(r.name)} — ${r.score}/${r.total}</span><span class="tk-log-meta">${esc(r.by)} • ${fmt(r.time)}</span></div>`).join('')}</div>
+    <div class="panel-card"><h3>النتائج</h3>${(d.results || []).map(r => `<div class="tk-log-row"><span>${esc(r.name)} — ${r.score}/${r.total}</span><span class="tk-log-meta">${esc(r.by)} • ${fmt(r.time)}</span></div>`).join('')}</div>
     <details class="panel-card styled-form"><summary>تعديل الأسئلة (سطر لكل سؤال، والدرجة بين قوسين مثل (1) )</summary>
       <textarea id="exText" style="min-height:260px">${esc(d.text)}</textarea>
       <button type="button" class="btn btn-outline" id="exSave">حفظ الأسئلة</button></details>`;
@@ -39,14 +39,22 @@ async function bindCadet() {
     ${GOALS.map(([k, label, goal]) => `<div class="tk-log-row"><span>${label}</span><span>${d.staff ? `<input type="number" min="0" data-field="${k}" value="${c[k]}" style="width:70px">` : c[k]} / ${goal}</span></div>`).join('')}
     <div class="tk-log-row"><span>تقييم المدربين</span><span>${c.evals.filter(e => e.date >= weekAgo).length} / 3</span></div>
     ${c.evals.map(e => `<p class="tk-log-meta">${esc(e.date)} • ${esc(e.by)} ${esc(e.note)}</p>`).join('')}
-    ${d.staff ? '<button type="button" class="btn btn-primary btn-xs" data-eval>إضافة تقييم اليوم</button>' : ''}</div>`;
+    ${d.staff ? '<button type="button" class="btn btn-primary btn-xs" data-eval>إضافة تقييم اليوم</button> <button type="button" class="btn btn-outline btn-xs" data-tk>تكت مع المتدرب</button>' : ''}</div>`;
   box.innerHTML = `<p><a class="btn btn-outline btn-sm" href="#tickets">فتح تكت للتحديات</a></p>
     ${d.staff ? `<form id="cdf" class="panel-card styled-form"><div class="form-row-2"><input type="text" name="name" placeholder="اسم الكاديت" required><input type="text" name="discordId" placeholder="Discord ID" required></div><button class="btn btn-primary btn-sm">إضافة كاديت</button></form>` : ''}
-    <div class="cards-grid">${d.list.map(card).join('') || '<p>ما فيه بيانات للحين</p>'}</div>`;
+    <div class="cards-grid">${(d.list || []).map(card).join('') || '<p>ما فيه بيانات للحين</p>'}</div>`;
   if ($('#cdf')) $('#cdf').onsubmit = e => { e.preventDefault(); acRun('mark', Object.fromEntries(new FormData(e.target)), route); };
   box.querySelectorAll('[data-cadet]').forEach(el => {
     const discordId = el.dataset.cadet;
     el.querySelectorAll('[data-field]').forEach(i => { i.onchange = () => acRun('mark', { discordId, field: i.dataset.field, value: i.value }, () => {}); });
+    const tk = el.querySelector('[data-tk]');
+    if (tk) tk.onclick = async () => {
+      const to = (DB.recipients || []).find(r => r.title === 'Academy Commander') || DB.recipients?.[0];
+      tk.disabled = true;
+      const out = await act('POST', '/api/tickets', { to: to?.value, subject: 'Cadet Challenge — ' + el.querySelector('h3').textContent,
+        body: 'تكت التدريب: التفاوض وإثباتات تقارير MDT.', member: discordId }, 'toastTicketCreated');
+      if (out) location.hash = '#tickets';
+    };
     const b = el.querySelector('[data-eval]');
     if (b) b.onclick = () => { const note = prompt('ملاحظة التقييم'); if (note !== null) acRun('mark', { discordId, field: 'eval', note }, route); };
   });
