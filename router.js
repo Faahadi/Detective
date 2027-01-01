@@ -114,6 +114,8 @@ function route(keepScroll) {
     tree: treePage,
     leave: leavePage,
     dguide: dguidePage,
+    funds: fundsPage,
+    gangs: gangsPage,
     guide: guidePage,
     dashboard: dashboardPage,
     live: () => '<div id="ctBox"></div>',
@@ -151,6 +153,8 @@ function route(keepScroll) {
   if (page === 'tree') bindTree();
   if (page === 'leave') bindLeave();
   if (page === 'dguide') bindDguide();
+  if (page === 'funds') bindFunds();
+  if (page === 'gangs') bindGangs();
   if (page === 'dashboard') bindDashboard();
   if (page === 'leaders') bindLeaders();
   if (page === 'live') drawContent(['streamers']);
@@ -174,7 +178,7 @@ setInterval(recheckRole, 5 * 60 * 1000);
 // تحديث بالخلفية بدون مقاطعة الكتابة أو مسح نموذج مفتوح
 const busy = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) ||
   [...document.querySelectorAll('#app input, #app textarea')].some(el => el.type !== 'file' && el.value !== el.defaultValue) ||
-  /^#(new|newHome|edit|ia|academy|squad|leave|exam|cadet|roster|radio|fines|sectors|rules|promotions|guide|dashboard|live|leaders)/.test(location.hash);
+  /^#(new|newHome|edit|ia|academy|squad|leave|funds|gangs|exam|cadet|roster|radio|fines|sectors|rules|promotions|guide|dashboard|live|leaders)/.test(location.hash);
 async function autoSync() {
   if (document.visibilityState !== 'visible' || busy()) return;
   if (await refresh() && !busy()) route(true);

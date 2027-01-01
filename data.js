@@ -25,6 +25,8 @@ async function rpc(fn, args = {}) {
   } finally { document.documentElement.classList.remove('loading'); }
 }
 async function send(fn, args) {
+  // أول تحميل في كل تبويب يتسجل كـ"دخل الموقع"
+  if (fn === 'db_bootstrap' && !sessionStorage.getItem('db_visit')) { args = { ...args, visit: true }; sessionStorage.setItem('db_visit', '1'); }
   if (fn === 'db_discord') args = { ...args, tok: localStorage.getItem('db_token') || '' };
   const res = await fetch(`${SUPABASE_URL}/functions/v1/swift-handler`, {
     method: 'POST',
