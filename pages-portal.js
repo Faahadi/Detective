@@ -23,14 +23,18 @@ const newsCards = v => `<div class="mt-news">${blocks(v).map(b => {
     <button type="button" class="mt-more" onclick="this.previousElementSibling.classList.toggle('open')">قراءة المزيد</button></article>`;
 }).join('')}</div>`;
 // خانة الفريق: آيدي الشخص ثم روابطه (x.com و kick.com)
-const teamCards = (list, links) => `<div class="mt-team">${list.map(m => {
+const teamCards = (list, links) => marquee(list.map(m => {
   const urls = ((links || '').split('\n').find(l => l.includes(m.id)) || '').match(/https:\/\/(?:www\.)?(?:x|kick)\.com\/[\w./-]+/g) || [];
   return `<div class="mt-card mt-person ${m.top ? 'top' : ''}">
     ${m.avatar ? `<img class="mt-ava" src="${esc(m.avatar.replace('size=64', 'size=256'))}" alt="">` : `<div class="mt-ava">${esc(initials(m.name))}</div>`}
     <strong dir="auto">${esc(m.name)}</strong><span dir="ltr" title="${esc(m.title)}">${esc(m.title)}</span><small>LSPD</small>
     <div class="mt-social"><a href="https://discord.com/users/${esc(m.id)}" target="_blank" rel="noopener" aria-label="Discord"><i class="fa-brands fa-discord"></i></a>
       ${urls.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${u.includes('kick.com') ? '<b>K</b>' : '<b>𝕏</b>'}</a>`).join('')}</div></div>`;
-}).join('') || '<p class="tk-log-meta">ما فيه أعضاء بهذي الرتب</p>'}</div>`;
+}));
+// شريط متحرك: نكرر البطاقات مرتين عشان ما ينقطع، ويوقف لما تأشر عليه
+const marquee = cards => !cards.length ? '<p class="tk-log-meta">ما فيه أعضاء بهذي الرتب</p>'
+  : cards.length < 4 ? `<div class="mt-team">${cards.join('')}</div>`
+  : `<div class="mt-team mt-moving"><div class="mt-track" style="animation-duration:${cards.length * 4}s">${cards.join('')}<div class="mt-copy" aria-hidden="true" inert>${cards.join('')}</div></div></div>`;
 document.head.insertAdjacentHTML('beforeend', `<style>
   .mt-title { text-align:center; font-size:2.2rem; margin:0 0 28px; }
   .mt-news { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:20px; }

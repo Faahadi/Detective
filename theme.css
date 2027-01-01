@@ -106,3 +106,13 @@ input, select, textarea { border-radius:10px !important; min-height:44px; }
 .rail, .rail-group { flex-wrap:nowrap !important; } .rail { overflow-x:auto; align-items:center !important; } .rail-group { flex:none; } .rail-logo { flex:none; }
 .rail { width:max-content !important; justify-content:flex-start !important; overflow:visible !important; } .rail-btn span, .rail-btn i { display:inline-block; opacity:1; color:var(--text-primary); } .rail-btn.active i { color:#fff; } @media (max-width:700px) { .rail { width:calc(100% - 16px) !important; overflow-x:auto !important; } }
 .rail .rail-group.rail-bottom { position:static !important; inset:auto !important; width:auto !important; margin:0 !important; padding:0 6px 0 0 !important; border-top:0 !important; } .rail .rail-group { width:auto !important; margin:0 !important; padding:0; }
+
+/* الفريق: متحرك وبدون خط التمرير */
+.mt-team { scrollbar-width:none; } .mt-team::-webkit-scrollbar { display:none; }
+#app .mt-team.mt-moving { display:block !important; overflow:hidden; direction:ltr; }
+.mt-track { display:flex; width:max-content; animation:mtmove linear infinite; }
+.mt-copy { display:contents; }
+.mt-track .mt-person { flex:0 0 220px; margin-right:16px; direction:rtl; } .mt-track .mt-person.top { flex-basis:240px; }
+.mt-moving:hover .mt-track, .mt-moving:focus-within .mt-track { animation-play-state:paused; }
+@keyframes mtmove { to { transform:translateX(-50%); } }
+@media (prefers-reduced-motion:reduce) { #app .mt-team.mt-moving { overflow-x:auto; } .mt-track { animation:none; } .mt-copy { display:none; } }
