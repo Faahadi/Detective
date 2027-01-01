@@ -94,8 +94,8 @@ function route(keepScroll) {
     if (page === 'home' && !currentSector()) page = 'sectors';
     if (page === 'home' && currentSector()) page = sectorHome(currentSector());
     // التذاكر والإدارة مشتركة بين الأقسام
-    const shared = ['sectors', 'tickets', 'admin', 'login', 'tree', 'leave', 'exam', 'cadet', 'roster', 'radio', 'fines', 'rules', 'promotions', 'guide', 'dashboard', 'live', 'leaders', 'profile'].includes(page);
-    const sector = shared ? currentSector() || (['tickets', 'admin', 'tree', 'leave', 'exam', 'cadet', 'roster', 'profile'].includes(page) ? list[0] : '') : list.includes(page) ? page : 'detective';
+    const shared = ['sectors', 'tickets', 'admin', 'login', 'tree', 'leave', 'strikes', 'exam', 'cadet', 'roster', 'radio', 'fines', 'rules', 'promotions', 'guide', 'dashboard', 'live', 'leaders', 'profile'].includes(page);
+    const sector = shared ? currentSector() || (['tickets', 'admin', 'tree', 'leave', 'strikes', 'exam', 'cadet', 'roster', 'profile'].includes(page) ? list[0] : '') : list.includes(page) ? page : 'detective';
     if (!shared && !list.includes(sector)) page = 'sectors';
     else if (sector) sessionStorage.setItem('db_sector', sector);
     if (page === 'sectors') sessionStorage.removeItem('db_sector');
@@ -113,6 +113,7 @@ function route(keepScroll) {
     admin,
     tree: treePage,
     leave: leavePage,
+    strikes: () => mySectors().includes('ia') ? strikesPage() : home(),
     dguide: dguidePage,
     funds: fundsPage,
     gangs: gangsPage,
@@ -152,6 +153,7 @@ function route(keepScroll) {
   if (['radio', 'fines', 'rules', 'promotions'].includes(page)) drawContent([page]);
   if (page === 'tree') bindTree();
   if (page === 'leave') bindLeave();
+  if (page === 'strikes') bindStrikes();
   if (page === 'dguide') bindDguide();
   if (page === 'funds') bindFunds();
   if (page === 'gangs') bindGangs();
@@ -178,7 +180,7 @@ setInterval(recheckRole, 5 * 60 * 1000);
 // تحديث بالخلفية بدون مقاطعة الكتابة أو مسح نموذج مفتوح
 const busy = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) ||
   [...document.querySelectorAll('#app input, #app textarea')].some(el => el.type !== 'file' && el.value !== el.defaultValue) ||
-  /^#(new|newHome|edit|ia|academy|squad|leave|funds|gangs|exam|cadet|roster|radio|fines|sectors|rules|promotions|guide|dashboard|live|leaders)/.test(location.hash);
+  /^#(new|newHome|edit|ia|academy|squad|leave|strikes|funds|gangs|exam|cadet|roster|radio|fines|sectors|rules|promotions|guide|dashboard|live|leaders)/.test(location.hash);
 async function autoSync() {
   if (document.visibilityState !== 'visible' || busy()) return;
   if (await refresh() && !busy()) route(true);

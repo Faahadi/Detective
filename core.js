@@ -107,7 +107,7 @@ function renderChrome(activePage) {
       railLink('tickets', 'fa-ticket', t('navTickets')) +
       railLink('hierarchy', 'fa-sitemap', t('navHierarchy')) + adminLink
     : sector ? (DEPTS[sector] ? railLink(sector, DEPTS[sector].icon, DEPTS[sector].title) : '') +
-      railLink('tickets', 'fa-ticket', t('navTickets')) + (['lspd', 'ia'].includes(sector) ? railLink('leave', 'fa-calendar-days', 'الإجازات') : '') + (sector === 'academy' ? railLink('exam', 'fa-clipboard-check', 'الاختبار') : '') + (sector === 'academy' ? railLink('cadet', 'fa-list-check', 'تحديات الكاديت') : '') + railLink('roster', 'fa-table', 'الجدول') + railLink('tree', 'fa-sitemap', t('navHierarchy')) + adminLink : '');
+      railLink('tickets', 'fa-ticket', t('navTickets')) + (sector === 'ia' ? railLink('strikes', 'fa-triangle-exclamation', 'السترايك') : '') + (['lspd', 'ia'].includes(sector) ? railLink('leave', 'fa-calendar-days', 'الإجازات') : '') + (sector === 'academy' ? railLink('exam', 'fa-clipboard-check', 'الاختبار') : '') + (sector === 'academy' ? railLink('cadet', 'fa-list-check', 'تحديات الكاديت') : '') + railLink('roster', 'fa-table', 'الجدول') + railLink('tree', 'fa-sitemap', t('navHierarchy')) + adminLink : '');
 
   $('#railBottomGroup').innerHTML = m
     ? `<button type="button" class="rail-btn rail-logout" id="railLogoutBtn">
