@@ -174,6 +174,9 @@ function route(keepScroll) {
 }
 
 addEventListener('hashchange', () => route());
+// نعرض آخر بيانات فوراً قبل ما يرد السيرفر
+try { const cached = JSON.parse(sessionStorage.getItem('db_cache')); if (token && cached?.me && !location.hash.includes('access_token')) { DB = cached; route(); } } catch {}
+addEventListener('pagehide', () => { try { token && DB.me ? sessionStorage.setItem('db_cache', JSON.stringify(DB)) : sessionStorage.removeItem('db_cache'); } catch {} });
 finishDiscord().then(() => refresh(true)).then(() => route());
 setInterval(recheckRole, 5 * 60 * 1000);
 

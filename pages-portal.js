@@ -25,7 +25,7 @@ const newsCards = v => `<div class="mt-news">${blocks(v).map(b => {
 // خانة الفريق: آيدي الشخص ثم روابطه (x.com و kick.com)
 const teamCards = (list, links) => `<div class="mt-team">${list.map(m => {
   const urls = ((links || '').split('\n').find(l => l.includes(m.id)) || '').match(/https:\/\/(?:www\.)?(?:x|kick)\.com\/[\w./-]+/g) || [];
-  return `<div class="mt-card mt-person">
+  return `<div class="mt-card mt-person ${m.top ? 'top' : ''}">
     ${m.avatar ? `<img class="mt-ava" src="${esc(m.avatar.replace('size=64', 'size=256'))}" alt="">` : `<div class="mt-ava">${esc(initials(m.name))}</div>`}
     <strong dir="auto">${esc(m.name)}</strong><span dir="ltr" title="${esc(m.title)}">${esc(m.title)}</span><small>LSPD</small>
     <div class="mt-social"><a href="https://discord.com/users/${esc(m.id)}" target="_blank" rel="noopener" aria-label="Discord"><i class="fa-brands fa-discord"></i></a>
@@ -75,13 +75,14 @@ async function drawContent(keys) {
   for (const k in DEFAULTS) c[k] ||= DEFAULTS[k];
   const view = {
     news: () => section('آخر الأخبار', newsCards(c.news)), faq: () => section('الأسئلة الشائعة', `<div style="max-width:760px;margin:auto">${blocks(c.faq).map(b => { const [q, ...ans] = b.split('\n');
-      return `<details class="mt-card mt-faq" open><summary>${esc(q)}</summary><p>${esc(ans.join('\n'))}</p></details>`; }).join('')}</div>`), team: () => section('تعرّف على الفريق', teamCards(d.team || [], c.team)),
+      return `<details class="mt-card mt-faq" open><summary>${esc(q)}</summary><p>${esc(ans.join('\n'))}</p></details>`; }).join('')}</div>`), team: () => section('تعرّف على الفريق', '<div id="ldTeam">' + teamCards(d.team || [], c.team) + '</div>'),
     events: () => card('التقويم', posts(c.events)), streamers: () => section('البث المباشر الآن', `<p class="mt-sub">بث مباشر لأعضاء القسم على تويتش أو كيك</p><div class="cards-grid">${streams(c.streamers) || '<div class="empty-state"><i class="fa-solid fa-video-slash"></i><span>لا يوجد أحد في بث مباشر حالياً</span></div>'}</div>`),
     radio: () => card('Radio Protocols', tables(c.radio)), fines: () => card('المخالفات والعقوبات', tables(c.fines)),
     rules: () => card('قوانين الشرطة', tables(c.rules)), promotions: () => card('الترقيات', tables(c.promotions))
   };
   box.innerHTML = keys.map(k => view[k]()).join('') + (d.canEdit ? `<details class="panel-card styled-form"><summary>تعديل المحتوى</summary>
     ${keys.map(k => `<div class="form-group"><label>${EDIT_HINT[k]}</label><textarea data-ct="${k}">${esc(c[k] || '')}</textarea><button type="button" class="btn btn-primary btn-xs" data-save="${k}">حفظ</button></div>`).join('')}</details>` : '');
+  if ($('#ldTeam')) drawLeaders($('#ldTeam'), d.team || []);
   box.querySelectorAll('[data-save]').forEach(b => {
     b.onclick = async () => {
       try { await rpc('db_action', { tok: token, act: 'content.save', body: { key: b.dataset.save, text: box.querySelector(`[data-ct="${b.dataset.save}"]`).value } }); toast('تم'); drawContent(keys); }
@@ -173,3 +174,13 @@ function applyBrand(page) {
 }
 Object.assign(I18N.ar, { loginTitle: 'تسجيل الدخول', loginSub: 'لأعضاء الشرطة فقط' });
 Object.assign(I18N.en, { loginTitle: 'Sign in', loginSub: 'Police members only' });
+
+// تعرّف على الفريق: من الـ Commissioner نزولاً، من جدول الشرطة
+const LEAD_RANKS = [/^commissioner/i, /^(police chief|chief of police)/i, /^deputy.*chief/i, /head of command/i, /^captain/i, /^lieutenant/i];
+async function drawLeaders(box, fallback) {
+  const d = await rpc('db_action', { tok: token, act: 'academy.roster' }).catch(() => null);
+  const order = r => LEAD_RANKS.findIndex(x => x.test(r.rank || ''));
+  const list = (d?.list || []).filter(r => order(r) >= 0).sort((a, b) => order(a) - order(b))
+    .map(r => ({ name: r.name, title: r.rank, id: r.discordId, avatar: r.discord?.avatar || '', top: order(r) < 4 }));
+  if (box.isConnected) box.innerHTML = teamCards(list.length ? list : fallback);
+}

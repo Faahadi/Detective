@@ -39,12 +39,10 @@ async function bindGangs() {
   if (!d || !box) return;
   const list = d.list || [], g = list.find(x => x.id === gangEdit) || {};
   gangPhotos = [...(g.photos || [])];
-  const node = (title, name) => `<div class="tree-node"><small>${title}</small><div class="tree-node-name" dir="auto">${esc(name || '—')}</div></div>`;
   const field = (k, label) => `<div class="form-group"><label>${label}</label><input type="text" name="${k}" value="${esc(g[k] || '')}" ${k === 'name' ? 'required' : ''}></div>`;
-  box.innerHTML = [...new Set(list.map(x => x.category || 'بدون تصنيف'))].map(c => `<h3>${esc(c)}</h3><div class="cards-grid">${list.filter(x => (x.category || 'بدون تصنيف') === c).map(x => `
+  box.innerHTML = [...new Set(list.map(x => x.category || 'بدون تصنيف'))].map(c => `<h3>${esc(c)}</h3><div style="display:grid;gap:12px">${list.filter(x => (x.category || 'بدون تصنيف') === c).map(x => `
       <div class="panel-card"><div class="panel-header"><h3 dir="auto">${esc(x.name)}</h3>${x.approved ? '' : '<span class="tag tag-amber">بانتظار الاعتماد</span>'}</div>
-        <div class="tree-nodes has-multiple">${node('الزعيم', x.gangBoss)}${node('النائب', x.coBoss)}</div>
-        <p style="white-space:pre-wrap">${esc(x.members)}</p><p class="tk-log-meta" style="white-space:pre-wrap">${esc(x.notes)}</p>
+        ${gangTree(x)}<p class="tk-log-meta" style="white-space:pre-wrap">${esc(x.notes)}</p>
         ${(x.photos || []).map(s => `<img src="${esc(s)}" alt="" style="max-width:110px;margin:3px">`).join('')}
         <p class="tk-log-meta">رفعها: ${esc(x.ownerName)}</p>
         ${d.boss || !x.approved ? `<button type="button" class="btn btn-outline btn-xs" data-gedit="${x.id}">تعديل</button>` : ''}
@@ -63,4 +61,12 @@ async function bindGangs() {
   box.querySelectorAll('[data-gedit]').forEach(b => { b.onclick = () => { gangEdit = b.dataset.gedit; bindGangs().then(() => $('#gnf')?.scrollIntoView()); }; });
   box.querySelectorAll('[data-gok]').forEach(b => { b.onclick = () => run('approve', { id: b.dataset.gok }); });
   box.querySelectorAll('[data-gdel]').forEach(b => { b.onclick = () => { if (confirm('تحذف الملف؟')) run('delete', { id: b.dataset.gdel }); }; });
+}
+
+// شجرة العصابة: الزعيم ثم النائب ثم الأعضاء (كل سطر: الاسم، الدور، ...)
+function gangTree(x) {
+  const node = (icon, title, name, extra = '') => `<div class="gt-node"><small><i class="fa-solid ${icon}" aria-hidden="true"></i> ${title}</small><b dir="auto">${esc(name || '—')}</b>${extra ? `<small dir="auto">${esc(extra)}</small>` : ''}</div>`;
+  const members = (x.members || '').split('\n').filter(l => l.trim()).map(l => l.split(/[,،]/).map(v => v.trim()));
+  return `<div class="gt">${node('fa-crown', 'الزعيم', x.gangBoss)}<div class="gt-line"></div>${node('fa-user-shield', 'النائب', x.coBoss)}
+    ${members.length ? `<div class="gt-line"></div><div class="gt-row">${members.map(([n, role, ...rest]) => node('fa-user', esc(role || 'عضو'), n, rest.join(' • '))).join('')}</div>` : ''}</div>`;
 }
