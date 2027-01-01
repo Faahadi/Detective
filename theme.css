@@ -90,3 +90,19 @@ input, select, textarea { border-radius:10px !important; min-height:44px; }
 .gt-row { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; border-top:2px solid var(--gold); padding-top:14px; width:100%; }
 .gt-row .gt-node { min-width:140px; background:var(--surf-deep); border-color:var(--border-strong); color:var(--text-primary); }
 .mt-person.top { border-color:var(--gold) !important; flex-basis:240px; } .mt-person.top .mt-ava { border:3px solid var(--gold) !important; clip-path:none; border-radius:50% !important; width:108px; height:108px; }
+
+/* ===== Expandable Navigation ===== */
+.rail, html body .mt-nav { width:fit-content !important; max-width:calc(100% - 20px); margin:10px auto !important; padding:6px !important; gap:4px !important; background:var(--bg-panel) !important; border:1px solid var(--border-subtle) !important; border-radius:999px !important; box-shadow:0 12px 30px -16px rgba(0,0,0,.7) !important; justify-content:center; }
+.rail { top:8px !important; inset-inline:0; flex-wrap:wrap; }
+.rail-logo { width:40px !important; height:40px !important; border-radius:50%; }
+.rail-group { flex-wrap:wrap; justify-content:center; } .rail-bottom { margin:0 !important; border-inline-start:1px solid var(--border-subtle); padding-inline-start:6px; }
+.rail-btn, html body .mt-nav a { height:44px !important; min-width:44px; padding:0 13px !important; gap:0 !important; border-radius:999px !important; background:transparent !important; overflow:hidden; transition:background-color .25s, padding .25s; }
+.rail-btn em, .mt-nav a span { display:inline-block !important; max-width:0; opacity:0; overflow:hidden; white-space:nowrap; font-style:normal; font-weight:700; transition:max-width .35s cubic-bezier(.3,1.3,.5,1), opacity .2s, margin .3s; }
+.rail-btn:hover, .rail-btn:focus-visible, html body .mt-nav a:hover, html body .mt-nav a:focus-visible { background:var(--accent-dim) !important; padding:0 18px !important; }
+.rail-btn:hover em, .rail-btn:focus-visible em, .rail-btn.active em, .mt-nav a:hover span, .mt-nav a:focus-visible span, .mt-nav a.active span { max-width:160px; opacity:1; margin-inline-start:9px; }
+.rail-btn.active, html body .mt-nav a.active { background:var(--accent) !important; padding:0 20px !important; }
+.btn { border-radius:999px !important; transition:transform .15s, filter .2s; } .btn:hover { filter:brightness(1.15); } .btn:active { transform:scale(.96); }
+@media (prefers-reduced-motion:reduce) { .rail-btn, .rail-btn em, .mt-nav a, .mt-nav a span { transition:none; } }
+.rail, .rail-group { flex-wrap:nowrap !important; } .rail { overflow-x:auto; align-items:center !important; } .rail-group { flex:none; } .rail-logo { flex:none; }
+.rail { width:max-content !important; justify-content:flex-start !important; overflow:visible !important; } .rail-btn span, .rail-btn i { display:inline-block; opacity:1; color:var(--text-primary); } .rail-btn.active i { color:#fff; } @media (max-width:700px) { .rail { width:calc(100% - 16px) !important; overflow-x:auto !important; } }
+.rail .rail-group.rail-bottom { position:static !important; inset:auto !important; width:auto !important; margin:0 !important; padding:0 6px 0 0 !important; border-top:0 !important; } .rail .rail-group { width:auto !important; margin:0 !important; padding:0; }

@@ -97,7 +97,8 @@ DEFAULTS.faq = "ماهي حقوق المواطن اثناء القبض عليه 
 
 // ---------- الشريط العلوي وصفحات الدليل ولوحة التحكم والمتصدرين ----------
 const PORTAL_TABS = [['sectors', 'الرئيسية'], ['guide', 'الدليل'], ['dashboard', 'لوحة التحكم'], ['live', 'البث المباشر'], ['leaders', 'المتصدرون']];
-const portalNav = page => `<nav class="mt-nav">${PORTAL_TABS.map(([id, label]) => `<a href="#${id}" class="${id === page ? 'active' : ''}">${label}</a>`).join('')}</nav>`;
+const TAB_ICONS = { sectors: 'fa-house', guide: 'fa-book-open', dashboard: 'fa-gauge', live: 'fa-video', leaders: 'fa-trophy' };
+const portalNav = page => `<nav class="mt-nav">${PORTAL_TABS.map(([id, label]) => `<a href="#${id}" class="${id === page ? 'active' : ''}" aria-label="${label}"><i class="fa-solid ${TAB_ICONS[id]}" aria-hidden="true"></i><span>${label}</span></a>`).join('')}</nav>`;
 const panel = (icon, title, body, href) => `<div class="mt-card"><div class="mt-head"><span><i class="fa-solid ${icon}"></i> <strong>${title}</strong></span>${href ? `<a href="#${href}">عرض الكل ←</a>` : ''}</div>${body}</div>`;
 const empty = (icon, text) => `<div class="empty-state"><i class="fa-solid ${icon}"></i><span>${text}</span></div>`;
 
