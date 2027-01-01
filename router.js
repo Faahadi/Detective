@@ -113,6 +113,7 @@ function route(keepScroll) {
     admin,
     tree: treePage,
     leave: leavePage,
+    dguide: dguidePage,
     guide: guidePage,
     dashboard: dashboardPage,
     live: () => '<div id="ctBox"></div>',
@@ -149,6 +150,7 @@ function route(keepScroll) {
   if (['radio', 'fines', 'rules', 'promotions'].includes(page)) drawContent([page]);
   if (page === 'tree') bindTree();
   if (page === 'leave') bindLeave();
+  if (page === 'dguide') bindDguide();
   if (page === 'dashboard') bindDashboard();
   if (page === 'leaders') bindLeaders();
   if (page === 'live') drawContent(['streamers']);

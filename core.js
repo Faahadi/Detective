@@ -100,6 +100,7 @@ function renderChrome(activePage) {
   $('#railMainGroup').innerHTML = !m ? '' : switcher + (sector === 'detective'
     ? railLink('home', 'fa-house', t('navHome')) +
       railLink('profile', 'fa-user-shield', t('navProfile')) +
+      railLink('dguide', 'fa-book', 'دليل القسم') +
       railLink('reports', 'fa-file-lines', t('navReports')) +
       railLink('new', 'fa-file-circle-plus', t('navNewReport')) +
       railLink('tickets', 'fa-ticket', t('navTickets')) +
