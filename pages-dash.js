@@ -62,3 +62,14 @@ async function bindDashHome() {
 }
 
 const countUp = (el, to) => { el.textContent = to.toLocaleString('en-US'); };
+
+// تبديل الثيم بأنميشن دائري من مكان الزر
+document.addEventListener('click', e => {
+  const b = e.target.closest('#themeSeg button');
+  if (!b || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  e.stopImmediatePropagation();
+  const r = b.getBoundingClientRect(), root = document.documentElement.style;
+  root.setProperty('--tx', r.x + r.width / 2 + 'px');
+  root.setProperty('--ty', r.y + r.height / 2 + 'px');
+  document.startViewTransition(() => setTheme(b.dataset.themeSet));
+}, true);
